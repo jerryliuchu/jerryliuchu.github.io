@@ -52,7 +52,7 @@ export function About() {
             Currently pursuing a dual{" "}
             <span className="font-medium text-foreground">B.A. in Data Science &amp; Computer Science</span>{" "}
             at UC Berkeley (GPA 3.93). I've worked across full-stack engineering, agentic AI tooling,
-            and computational-biology research — and I like problems where good software and good data
+            and computational-biology research, and I like problems where good software and good data
             meet.
           </p>
 

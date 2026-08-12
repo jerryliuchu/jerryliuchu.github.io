@@ -181,15 +181,24 @@ const INTENTS: Intent[] = [
   },
   {
     name: "about",
-    keywords: ["who", "about", "yourself", "bio", "jerry", "background", "tell me about you"],
+    keywords: ["who", "about", "yourself", "bio", "jerry", "background"],
     respond: aboutReply,
   },
 ];
 
 function scoreIntent(intent: Intent, input: string): number {
+  const tokens = input.split(" ");
   let score = 0;
   for (const kw of intent.keywords) {
-    if (input.includes(kw)) score += kw.includes(" ") ? 3 : kw.length > 5 ? 2 : 1;
+    if (kw.includes(" ")) {
+      // Multi-word keyword: match as a phrase.
+      if (input.includes(kw)) score += 3;
+    } else {
+      // Single word: match whole words (or a prefix, e.g. "skill" → "skills"),
+      // but require an exact match for short keywords so "yo" can't match "your".
+      const hit = tokens.some((t) => t === kw || (kw.length >= 4 && t.startsWith(kw)));
+      if (hit) score += kw.length > 5 ? 2 : 1;
+    }
   }
   return score;
 }
@@ -214,7 +223,7 @@ export function getReply(rawInput: string): ChatReply {
 
   // Graceful fallback with suggestion chips.
   return {
-    text: `I'm not sure about that one — I'm a simple assistant! Try one of these:`,
+    text: `Hmm, I didn't quite understand that 🤔 I'm a simple assistant — here are some things you can ask me:`,
     suggestions: DEFAULT_SUGGESTIONS,
   };
 }
