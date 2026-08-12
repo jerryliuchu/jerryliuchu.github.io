@@ -25,7 +25,7 @@ export const PROFILE = {
   personalNote:
     "Outside of class, you'll find me at the gym either lifting weights, playing basketball, or bouldering. If I'm not exercising, I'm probably on a walk listening to Christian worship music while scouting out cafes only to get distracted looking for good deals at a local thrift store!",
   // A short, human bio used in the About section + chatbot.
-  bio: "I'm a Data Science & Computer Science student at UC Berkeley who loves building at the intersection of engineering and data — from agentic AI tooling and full-stack platforms to computational-biology research. I care about shipping polished, high-impact software.",
+  bio: "I'm a Data Science & Computer Science student at UC Berkeley who loves building at the intersection of engineering and data. From agentic AI tooling and full-stack platforms to computational-biology research, I care about shipping polished, high-impact software.",
   // Shown in the About section — edit freely.
   interests: [
     "Agentic AI & LLMs",
