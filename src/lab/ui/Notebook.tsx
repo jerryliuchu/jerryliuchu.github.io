@@ -71,7 +71,7 @@ export function Notebook() {
             role="tab"
             aria-selected={entry.name === language}
             lang={LANGUAGE_TAGS[entry.name]}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${entry.name === language ? 'bg-lab-ink text-white' : 'bg-lab-line/50'}`}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${entry.name === language ? 'bg-lab-primary text-lab-on-primary' : 'bg-lab-line/50'}`}
             onClick={() => {
               setLanguage(entry.name)
               sound.play('click')
@@ -301,7 +301,8 @@ function NotebookEditor({ language }: { language: string }) {
   return (
     <div className="mt-4 grid gap-4 md:grid-cols-[1fr_13rem]">
       <div>
-        <div ref={pageView} className="relative aspect-[900/560] w-full overflow-hidden rounded-xl border border-lab-line" style={{ background: PAPER_COLOR }}>
+        {/* The paper stays paper in the dark theme, just a little dimmer so it doesn't glare. */}
+        <div ref={pageView} className="relative aspect-[900/560] w-full overflow-hidden rounded-xl border border-lab-line dark:brightness-[0.9]" style={{ background: PAPER_COLOR }}>
           <canvas ref={paper} width={PAGE_WIDTH * pixelRatio} height={PAGE_HEIGHT * pixelRatio} aria-hidden="true" className="absolute inset-0 h-full w-full" />
           <canvas
             ref={ink}
@@ -364,7 +365,7 @@ function NotebookEditor({ language }: { language: string }) {
                 type="button"
                 aria-label={`${option.name} pen`}
                 aria-pressed={selected}
-                className={`h-8 w-8 rounded-full border-2 ${selected ? 'border-lab-ink' : 'border-transparent'}`}
+                className={`h-8 w-8 rounded-full border-2 ring-1 ring-lab-line ${selected ? 'border-lab-ink' : 'border-transparent'}`}
                 style={{ background: option.color }}
                 onClick={() => setTool({ kind: 'pen', color: option.color })}
               />
@@ -429,7 +430,7 @@ function NotebookEditor({ language }: { language: string }) {
             lang={tag}
             value={text}
             rows={2}
-            className="mt-1 block w-full rounded-xl border border-lab-line bg-white px-3 py-2 text-base font-normal"
+            className="mt-1 block w-full rounded-xl border border-lab-line bg-lab-panel px-3 py-2 text-base font-normal"
             placeholder={words[0]?.word}
             onChange={(event) => {
               setTextValue(event.target.value)

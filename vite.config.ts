@@ -18,6 +18,8 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         quick: resolve(import.meta.dirname, 'quick/index.html'),
+        // GitHub Pages serves dist/public/404.html for unknown paths; built here so it shares the theme and styles.
+        notFound: resolve(import.meta.dirname, '404.html'),
       },
     },
   },

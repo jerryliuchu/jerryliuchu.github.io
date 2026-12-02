@@ -24,14 +24,23 @@ export function drawSign(
   context.fillText(subtitle.toUpperCase(), textX, height * 0.82)
 }
 
-/** A light plaque: a label, a title, and a few lines of text (used by stations and small exhibits). */
+/** The card colors of a plaque, from the lab palette (light cards in the light theme, dark slate in the dark one). */
+export interface PlaqueColors {
+  plaqueBackground: string
+  plaqueLabel: string
+  plaqueTitle: string
+  plaqueBody: string
+}
+
+/** A printed plaque: a label, a title, and a few lines of text (used by stations and small exhibits). */
 export function drawPlaque(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
   { label, title, body, accent }: { label: string; title: string; body: string; accent: string },
+  colors: PlaqueColors,
 ): void {
-  context.fillStyle = '#f4f7fa'
+  context.fillStyle = colors.plaqueBackground
   context.fillRect(0, 0, width, height)
   context.fillStyle = accent
   context.fillRect(0, 0, width, height * 0.04)
@@ -39,14 +48,14 @@ export function drawPlaque(
   context.textBaseline = 'top'
   context.font = `600 ${Math.round(width * 0.04)}px ${FONT.mono}`
   context.letterSpacing = '2px'
-  context.fillStyle = '#536273'
+  context.fillStyle = colors.plaqueLabel
   context.fillText(label.toUpperCase(), pad, height * 0.1)
   context.letterSpacing = '0px'
   fitFont(context, title, width - pad * 2, 700, Math.round(width * 0.1), Math.round(width * 0.06))
-  context.fillStyle = '#0e1a26'
+  context.fillStyle = colors.plaqueTitle
   context.fillText(title, pad, height * 0.2)
   context.font = `400 ${Math.round(width * 0.052)}px ${FONT.sans}`
-  context.fillStyle = '#334455'
+  context.fillStyle = colors.plaqueBody
   drawWrapped(context, body, pad, height * 0.42, width - pad * 2, width * 0.07, 6)
 }
 

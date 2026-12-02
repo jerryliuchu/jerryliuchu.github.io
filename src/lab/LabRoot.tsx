@@ -29,7 +29,7 @@ import { Overlays } from './ui/Overlays'
 import { TouchControls } from './ui/TouchControls'
 import { buildLab } from './world/architecture'
 import { doorColliders, Doors } from './world/Doors'
-import { PALETTE } from './world/palette'
+import { PALETTES, SCENE_LIGHTING } from './world/palette'
 import { StaticWorld } from './world/StaticWorld'
 
 if (import.meta.env.VITE_TEST_HOOKS === '1') {
@@ -41,13 +41,18 @@ if (import.meta.env.VITE_TEST_HOOKS === '1') {
  * shows the start screen over it until the visitor enters.
  */
 export function LabRoot({ onReady }: { onReady: () => void }) {
+  const theme = useGameStore((state) => state.theme)
+  // Colliders and the player don't depend on colors, so they come from the first build only; a theme change rebuilds
+  // just the geometry you see, and the player stays where they are.
   const world = useMemo(() => {
-    const built = buildLab()
-    runtime.colliders = new ColliderWorld([...built.colliders, ...doorColliders()])
-    runtime.player = new PlayerController(runtime.colliders)
-    placePlayer(SPAWN)
+    const built = buildLab(PALETTES[theme])
+    if (runtime.player === null) {
+      runtime.colliders = new ColliderWorld([...built.colliders, ...doorColliders()])
+      runtime.player = new PlayerController(runtime.colliders)
+      placePlayer(SPAWN)
+    }
     return built
-  }, [])
+  }, [theme])
   const isTouch = useGameStore((state) => state.isTouch)
   const soundOn = useGameStore((state) => state.settings.sound)
   const quality = useGameStore((state) => state.settings.quality)
@@ -110,7 +115,7 @@ export function LabRoot({ onReady }: { onReady: () => void }) {
         <TargetHighlight />
         <GameLoop />
         <AdaptiveQuality />
-        <Warmup ready={fontsReady} onReady={onReady} />
+        <Warmup ready={fontsReady} onReady={onReady} generation={theme} />
       </Canvas>
       <Hud />
       <ActivityHud />
@@ -123,14 +128,17 @@ export function LabRoot({ onReady }: { onReady: () => void }) {
 
 function SceneSetup() {
   const scene = useThree((state) => state.scene)
+  const theme = useGameStore((state) => state.theme)
+  const sky = PALETTES[theme].sky
+  const lighting = SCENE_LIGHTING[theme]
   useEffect(() => {
-    scene.background = new Color(PALETTE.sky)
-    scene.fog = new Fog(PALETTE.sky, 26, 90)
-  }, [scene])
+    scene.background = new Color(sky)
+    scene.fog = new Fog(sky, lighting.fogNear, lighting.fogFar)
+  }, [scene, sky, lighting])
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#93a4b5', 2.4]} />
-      <directionalLight position={[12, 30, 8]} intensity={1.5} />
+      <hemisphereLight args={[lighting.hemisphereSky, lighting.hemisphereGround, lighting.hemisphereIntensity]} />
+      <directionalLight position={[12, 30, 8]} intensity={lighting.directionalIntensity} />
     </>
   )
 }

@@ -33,6 +33,17 @@ export function StaticWorld({ world }: { world: BuiltWorld }) {
     },
     [materials],
   )
+  // A theme change rebuilds the world; the previous geometry's GPU buffers are freed once it's replaced.
+  useEffect(
+    () => () => {
+      for (const geometry of world.zones.values()) {
+        geometry.solid?.dispose()
+        geometry.glow?.dispose()
+        geometry.glass?.dispose()
+      }
+    },
+    [world],
+  )
   return (
     <>
       {[...world.zones.entries()].map(([zone, geometry]) => (

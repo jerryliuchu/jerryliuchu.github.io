@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PROFILE } from '../../content'
 import { useGameStore, type Quality } from '../../state/gameStore'
+import { THEMES } from '../../theme/theme'
 import { RECORD_IDS } from '../../state/ids'
 import { closePanelAndResume, openMap } from '../input/pointerLock'
 import { Panel } from './Panel'
@@ -19,6 +20,8 @@ export function PauseMenu() {
   const bests = useGameStore((state) => state.bests)
   const resetProgress = useGameStore((state) => state.resetProgress)
   const isTouch = useGameStore((state) => state.isTouch)
+  const theme = useGameStore((state) => state.theme)
+  const setTheme = useGameStore((state) => state.setTheme)
   const [confirmReset, setConfirmReset] = useState(false)
 
   return (
@@ -60,10 +63,28 @@ export function PauseMenu() {
                 type="button"
                 role="radio"
                 aria-checked={settings.quality === option.value}
-                className={`rounded-full px-3 py-1 font-semibold ${settings.quality === option.value ? 'bg-lab-ink text-white' : 'bg-lab-line/50'}`}
+                className={`rounded-full px-3 py-1 font-semibold ${settings.quality === option.value ? 'bg-lab-primary text-lab-on-primary' : 'bg-lab-line/50'}`}
                 onClick={() => updateSettings({ quality: option.value })}
               >
                 {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span id="theme-label">Theme</span>
+          <div className="flex gap-1" role="radiogroup" aria-labelledby="theme-label">
+            {THEMES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={theme === option}
+                className={`rounded-full px-3 py-1 font-semibold ${theme === option ? 'bg-lab-primary text-lab-on-primary' : 'bg-lab-line/50'}`}
+                onClick={() => setTheme(option)}
+                data-testid={`theme-${option}`}
+              >
+                {option === 'light' ? 'Light' : 'Dark'}
               </button>
             ))}
           </div>

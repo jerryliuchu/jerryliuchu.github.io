@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three'
+import type { Palette } from './palette'
 import type { ZoneId } from '../../state/ids'
 import { makeBoxCollider, type BoxCollider } from '../physics/colliders'
 import type { Frame, Vec3Tuple } from '../layout'
@@ -99,6 +100,9 @@ const SIDE_BOTTOM_SHADE = 0.84
 const UNDERSIDE_SHADE = 0.78
 
 export class WorldBuilder {
+  /** Every world file reads its colors from here, so one build makes the whole lab in one theme. */
+  constructor(readonly palette: Palette) {}
+
   private readonly zones = new Map<ZoneId, Record<SurfaceKind, MeshAccumulator>>()
   private readonly colliders: BoxCollider[] = []
   private frame: Frame = { origin: [0, 0, 0], yaw: 0 }

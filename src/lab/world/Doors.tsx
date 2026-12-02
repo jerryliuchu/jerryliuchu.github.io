@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { MeshBasicMaterial, MeshLambertMaterial, type Group } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import { DATA_CORE_IDS, WING_IDS } from '../../state/ids'
@@ -9,7 +9,8 @@ import { makeBoxCollider, type BoxCollider } from '../physics/colliders'
 import { LOBBY_PLACES } from '../placements'
 import { runtime } from '../runtime'
 import { doorId } from '../systems/zones'
-import { PALETTE } from './palette'
+import { SHARED_COLORS } from './palette'
+import { usePalette } from './usePalette'
 
 interface DoorSpec {
   id: string
@@ -54,7 +55,7 @@ function doorSpecs(): DoorSpec[] {
       yaw: 0,
       width: ELEVATOR.width,
       height: ELEVATOR.height,
-      color: PALETTE.glowGold,
+      color: SHARED_COLORS.glowGold,
       reach: 3.4,
       canOpen: () => useGameStore.getState().phase === 'playing',
     },
@@ -65,7 +66,7 @@ function doorSpecs(): DoorSpec[] {
       yaw: Math.PI / 2,
       width: VAULT.doorWidth,
       height: LOBBY_PLACES.vaultDoor.height,
-      color: PALETTE.glowGold,
+      color: SHARED_COLORS.glowGold,
       reach: 2.8,
       canOpen: () => useGameStore.getState().collected.length >= DATA_CORE_IDS.length,
     },
@@ -90,10 +91,19 @@ export function doorColliders(): BoxCollider[] {
 
 /** Every sliding door in the lab. Doors open as the player approaches, and report how open they are to the zone system. */
 export function Doors() {
+  const palette = usePalette()
   const specs = useMemo(() => doorSpecs(), [])
   const materials = useMemo(
-    () => ({ panel: new MeshLambertMaterial({ color: PALETTE.panelAlt }), trim: new MeshLambertMaterial({ color: PALETTE.trim }) }),
-    [],
+    () => ({ panel: new MeshLambertMaterial({ color: palette.panelAlt }), trim: new MeshLambertMaterial({ color: palette.trim }) }),
+    [palette.panelAlt, palette.trim],
+  )
+  // A theme change makes new door materials; the old ones are freed.
+  useEffect(
+    () => () => {
+      materials.panel.dispose()
+      materials.trim.dispose()
+    },
+    [materials],
   )
   return (
     <>

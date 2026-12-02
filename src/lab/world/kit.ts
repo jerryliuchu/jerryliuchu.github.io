@@ -1,6 +1,5 @@
 import type { Vec3Tuple } from '../layout'
 import type { WorldBuilder } from './builder'
-import { PALETTE } from './palette'
 
 /**
  * Reusable pieces of the lab's architecture and furniture, built from boxes so they merge into each zone's mesh.
@@ -41,7 +40,7 @@ export function wallBetween(builder: WorldBuilder, x1: number, z1: number, x2: n
   const centerX = (x1 + x2) / 2
   const centerZ = (z1 + z2) / 2
   builder.box([centerX, baseY + height / 2, centerZ], [length, height, thickness], {
-    color: options.panelColor ?? PALETTE.panel,
+    color: options.panelColor ?? builder.palette.panel,
     yaw,
     collide,
   })
@@ -50,13 +49,13 @@ export function wallBetween(builder: WorldBuilder, x1: number, z1: number, x2: n
   for (const sign of faceSigns) {
     const face = (offset: number): [number, number] => [centerX + normalX * sign * offset, centerZ + normalZ * sign * offset]
     const [trimX, trimZ] = face(thickness / 2 + 0.03)
-    builder.box([trimX, baseY + 0.12, trimZ], [length, 0.24, 0.06], { color: PALETTE.trim, yaw, collide: false })
+    builder.box([trimX, baseY + 0.12, trimZ], [length, 0.24, 0.06], { color: builder.palette.trim, yaw, collide: false })
     if (options.accent !== undefined && accentHeight < height - 0.2) {
       const [glowX, glowZ] = face(thickness / 2 + 0.02)
       builder.box([glowX, baseY + accentHeight, glowZ], [length, 0.06, 0.04], { color: options.accent, kind: 'glow', yaw })
     }
     const [topX, topZ] = face(thickness / 2 + 0.025)
-    builder.box([topX, baseY + height - 0.08, topZ], [length, 0.16, 0.05], { color: PALETTE.panelDark, yaw, collide: false })
+    builder.box([topX, baseY + height - 0.08, topZ], [length, 0.16, 0.05], { color: builder.palette.panelDark, yaw, collide: false })
     const seams = Math.floor(length / seamSpacing)
     for (let seam = 1; seam < seams; seam++) {
       const along = -length / 2 + (seam * length) / seams
@@ -64,7 +63,7 @@ export function wallBetween(builder: WorldBuilder, x1: number, z1: number, x2: n
       builder.box(
         [seamX + Math.cos(yaw) * along, baseY + height / 2 + 0.06, seamZ - Math.sin(yaw) * along],
         [0.04, height - 0.36, 0.02],
-        { color: PALETTE.panelDark, yaw, collide: false },
+        { color: builder.palette.panelDark, yaw, collide: false },
       )
     }
   }
@@ -82,10 +81,10 @@ export interface RoomFloorOptions {
 
 /** A tiled floor surface (decoration; the lab has one floor collider for all of it). */
 export function tiledFloor(builder: WorldBuilder, options: RoomFloorOptions): void {
-  const { minX, maxX, minZ, maxZ, tile = 2, colorA = PALETTE.floor, colorB = PALETTE.floorAlt } = options
+  const { minX, maxX, minZ, maxZ, tile = 2, colorA = builder.palette.floor, colorB = builder.palette.floorAlt } = options
   const gap = 0.05
   builder.box([(minX + maxX) / 2, -0.06, (minZ + maxZ) / 2], [maxX - minX, 0.1, maxZ - minZ], {
-    color: PALETTE.floorDark,
+    color: builder.palette.floorDark,
     collide: false,
   })
   const columns = Math.max(1, Math.round((maxX - minX) / tile))
@@ -116,10 +115,10 @@ export interface CeilingOptions {
 
 /** A flat ceiling with a grid of glowing light panels and a collider above it. */
 export function litCeiling(builder: WorldBuilder, options: CeilingOptions): void {
-  const { minX, maxX, minZ, maxZ, height, lightSpacing = 4, lightColor = PALETTE.glowWhite } = options
+  const { minX, maxX, minZ, maxZ, height, lightSpacing = 4, lightColor = builder.palette.glowWhite } = options
   const centerX = (minX + maxX) / 2
   const centerZ = (minZ + maxZ) / 2
-  builder.box([centerX, height + 0.15, centerZ], [maxX - minX, 0.3, maxZ - minZ], { color: PALETTE.ceiling })
+  builder.box([centerX, height + 0.15, centerZ], [maxX - minX, 0.3, maxZ - minZ], { color: builder.palette.ceiling })
   const columns = Math.max(1, Math.floor((maxX - minX) / lightSpacing))
   const rows = Math.max(1, Math.floor((maxZ - minZ) / lightSpacing))
   for (let column = 0; column < columns; column++) {
@@ -131,7 +130,7 @@ export function litCeiling(builder: WorldBuilder, options: CeilingOptions): void
         kind: 'glow',
       })
       builder.box([x, height - 0.01, z], [Math.min(2.4, lightSpacing * 0.6), 0.04, Math.min(1.3, lightSpacing * 0.36)], {
-        color: PALETTE.trim,
+        color: builder.palette.trim,
         collide: false,
       })
     }
@@ -143,9 +142,9 @@ export function crate(builder: WorldBuilder, base: Vec3Tuple, size: Vec3Tuple, o
   const [x, y, z] = base
   const [width, height, depth] = size
   const yaw = options.yaw ?? 0
-  builder.box([x, y + height / 2, z], size, { color: options.color ?? PALETTE.panelAlt, yaw, tag: options.tag })
-  builder.box([x, y + height - 0.06, z], [width + 0.04, 0.1, depth + 0.04], { color: PALETTE.trim, yaw, collide: false })
-  builder.box([x, y + 0.06, z], [width + 0.04, 0.1, depth + 0.04], { color: PALETTE.trim, yaw, collide: false })
+  builder.box([x, y + height / 2, z], size, { color: options.color ?? builder.palette.panelAlt, yaw, tag: options.tag })
+  builder.box([x, y + height - 0.06, z], [width + 0.04, 0.1, depth + 0.04], { color: builder.palette.trim, yaw, collide: false })
+  builder.box([x, y + 0.06, z], [width + 0.04, 0.1, depth + 0.04], { color: builder.palette.trim, yaw, collide: false })
 }
 
 /** A server rack with rows of status lights on its front (+z side). */
@@ -153,7 +152,7 @@ export function serverRack(builder: WorldBuilder, base: Vec3Tuple, options: { ya
   const [x, y, z] = base
   const yaw = options.yaw ?? 0
   const height = options.height ?? 2
-  builder.box([x, y + height / 2, z], [0.8, height, 0.9], { color: PALETTE.trimDark, yaw })
+  builder.box([x, y + height / 2, z], [0.8, height, 0.9], { color: builder.palette.trimDark, yaw })
   const cos = Math.cos(yaw)
   const sin = Math.sin(yaw)
   for (let row = 0; row < 6; row++) {
@@ -163,7 +162,7 @@ export function serverRack(builder: WorldBuilder, base: Vec3Tuple, options: { ya
       const frontX = x + offset * cos + 0.46 * sin
       const frontZ = z - offset * sin + 0.46 * cos
       builder.box([frontX, lightY, frontZ], [0.12, 0.05, 0.02], {
-        color: (row + Math.round(offset * 8)) % 3 === 0 ? PALETTE.glowGold : (options.lightColor ?? PALETTE.glowCyan),
+        color: (row + Math.round(offset * 8)) % 3 === 0 ? builder.palette.glowGold : (options.lightColor ?? builder.palette.glowCyan),
         kind: 'glow',
         yaw,
       })
@@ -178,11 +177,11 @@ export function desk(builder: WorldBuilder, base: Vec3Tuple, size: [number, numb
   const yaw = options.yaw ?? 0
   const cos = Math.cos(yaw)
   const sin = Math.sin(yaw)
-  builder.box([x, y + height - 0.04, z], [width, 0.08, depth], { color: options.color ?? PALETTE.panel, yaw, collide: false })
+  builder.box([x, y + height - 0.04, z], [width, 0.08, depth], { color: options.color ?? builder.palette.panel, yaw, collide: false })
   for (const side of [-1, 1]) {
     const offset = side * (width / 2 - 0.06)
     builder.box([x + offset * cos, y + (height - 0.08) / 2, z - offset * sin], [0.08, height - 0.08, depth * 0.9], {
-      color: PALETTE.trim,
+      color: builder.palette.trim,
       yaw,
       collide: false,
     })
@@ -193,8 +192,8 @@ export function desk(builder: WorldBuilder, base: Vec3Tuple, size: [number, numb
 /** A potted plant: a pot and a few stacked leaf clumps. */
 export function plant(builder: WorldBuilder, base: Vec3Tuple, scale = 1): void {
   const [x, y, z] = base
-  builder.cylinder([x, y, z], 0.28 * scale, 0.45 * scale, { color: PALETTE.trim, segments: 8, collide: true })
-  builder.box([x, y + 0.75 * scale, z], [0.62 * scale, 0.5 * scale, 0.62 * scale], { color: PALETTE.plant, collide: false, yaw: 0.3 })
+  builder.cylinder([x, y, z], 0.28 * scale, 0.45 * scale, { color: builder.palette.trim, segments: 8, collide: true })
+  builder.box([x, y + 0.75 * scale, z], [0.62 * scale, 0.5 * scale, 0.62 * scale], { color: builder.palette.plant, collide: false, yaw: 0.3 })
   builder.box([x, y + 1.05 * scale, z], [0.42 * scale, 0.45 * scale, 0.42 * scale], { color: '#5fb87c', collide: false, yaw: 1.1 })
   builder.box([x, y + 1.3 * scale, z], [0.22 * scale, 0.3 * scale, 0.22 * scale], { color: '#73c98e', collide: false, yaw: 0.7 })
 }
@@ -202,9 +201,9 @@ export function plant(builder: WorldBuilder, base: Vec3Tuple, scale = 1): void {
 /** A wall-mounted shelf at `height`, `depth` deep, against a wall behind it (−z side). Collides so it can be stood on. */
 export function shelf(builder: WorldBuilder, center: Vec3Tuple, width: number, options: { yaw?: number; depth?: number } = {}): void {
   const yaw = options.yaw ?? 0
-  builder.box(center, [width, 0.08, options.depth ?? 0.5], { color: PALETTE.metal, yaw })
+  builder.box(center, [width, 0.08, options.depth ?? 0.5], { color: builder.palette.metal, yaw })
   builder.box([center[0], center[1] - 0.06, center[2]], [width + 0.02, 0.04, (options.depth ?? 0.5) + 0.02], {
-    color: PALETTE.glowCyan,
+    color: builder.palette.glowCyan,
     kind: 'glow',
     yaw,
   })

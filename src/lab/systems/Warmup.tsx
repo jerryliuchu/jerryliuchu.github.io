@@ -5,21 +5,35 @@ import type { Camera, Object3D, Scene, WebGLRenderer } from 'three'
 /** Smooth frames to let through after the warm-up draw before the visitor is invited in. */
 const SETTLE_FRAMES = 6
 
-type Stage = 'waiting' | 'compiling' | 'drawing' | 'settling' | 'done'
+type Stage = 'waiting' | 'compiling' | 'drawing' | 'settling' | 'done' | 'redrawing'
 
 /**
  * Gets the GPU ready for every part of the lab while the start screen is up, so the first steps into each wing don't
  * stutter. Compiling shaders (`compileAsync`, which doesn't block the page where the browser supports it) isn't
  * enough on its own: some drivers, and the software renderer used in CI, only finish building a pipeline the first
  * time something is actually drawn with it. So once the shaders are compiled, everything is drawn once.
+ *
+ * A new `generation` (the theme) rebuilds the world's geometry; everything is drawn once more then, so walking into a
+ * wing doesn't hitch on uploading it. The shaders are the same, since only colors change.
  */
-export function Warmup({ ready, onReady }: { ready: boolean; onReady: () => void }) {
+export function Warmup({ ready, onReady, generation }: { ready: boolean; onReady: () => void; generation: string }) {
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   const camera = useThree((state) => state.camera)
   const stage = useRef<Stage>('waiting')
   const settledFrames = useRef(0)
   const startedAt = useRef(0)
+  const warmedGeneration = useRef(generation)
+
+  useEffect(() => {
+    if (generation === warmedGeneration.current) {
+      return
+    }
+    warmedGeneration.current = generation
+    if (stage.current === 'done') {
+      stage.current = 'redrawing'
+    }
+  }, [generation])
 
   useEffect(() => {
     if (!ready || stage.current !== 'waiting') {
@@ -36,6 +50,13 @@ export function Warmup({ ready, onReady }: { ready: boolean; onReady: () => void
   }, [ready, gl, scene, camera])
 
   useFrame(() => {
+    if (stage.current === 'redrawing') {
+      const redrawStartedAt = performance.now()
+      drawEverythingOnce(gl, scene, camera)
+      stage.current = 'done'
+      console.info('lab.warmup.redrawn', { generation, ms: elapsedSince(redrawStartedAt) })
+      return
+    }
     if (stage.current === 'drawing') {
       // Runs before this frame's real render, which draws over the result, so the warm-up draw is never seen.
       drawEverythingOnce(gl, scene, camera)

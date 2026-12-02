@@ -6,7 +6,8 @@ import { CORRIDOR, DEG, HUB, WINGS } from '../layout'
 import { WING_IDS } from '../../state/ids'
 import { drawImageContained, FONT } from '../textures/canvas'
 import { CanvasPanel } from '../textures/CanvasPanel'
-import { PALETTE } from '../world/palette'
+import { SHARED_COLORS } from '../world/palette'
+import { usePalette } from '../world/usePalette'
 import { glowMaterial, solidMaterial } from './common'
 
 /**
@@ -34,6 +35,7 @@ export function Gadget({ kind, image }: { kind: GadgetKind; image?: string }) {
 }
 
 function ArcadeCabinet({ image }: { image?: string }) {
+  const palette = usePalette()
   return (
     <group>
       <mesh position={[0, 0.42, 0]} material={solidMaterial('#2b2140')}>
@@ -67,7 +69,7 @@ function ArcadeCabinet({ image }: { image?: string }) {
       <mesh position={[0, 0.4, 0.26]} rotation-x={-0.6} material={solidMaterial('#3a2d58')}>
         <boxGeometry args={[0.5, 0.06, 0.16]} />
       </mesh>
-      <mesh position={[-0.1, 0.46, 0.29]} material={solidMaterial(PALETTE.trimDark)}>
+      <mesh position={[-0.1, 0.46, 0.29]} material={solidMaterial(palette.trimDark)}>
         <cylinderGeometry args={[0.012, 0.012, 0.08, 6]} />
       </mesh>
       <mesh position={[-0.1, 0.5, 0.29]} material={glowMaterial('#ff4d4d')}>
@@ -83,6 +85,7 @@ function ArcadeCabinet({ image }: { image?: string }) {
 }
 
 function DeskClock() {
+  const palette = usePalette()
   const hour = useRef<Mesh>(null)
   const minute = useRef<Mesh>(null)
   useFrame(() => {
@@ -98,7 +101,7 @@ function DeskClock() {
   })
   return (
     <group position-y={0.36}>
-      <mesh rotation-x={Math.PI / 2} material={solidMaterial(PALETTE.trimDark)}>
+      <mesh rotation-x={Math.PI / 2} material={solidMaterial(palette.trimDark)}>
         <cylinderGeometry args={[0.32, 0.32, 0.08, 32]} />
       </mesh>
       <mesh position-z={0.041} material={solidMaterial('#f4f7fa')}>
@@ -108,19 +111,19 @@ function DeskClock() {
         <torusGeometry args={[0.3, 0.012, 6, 40]} />
       </mesh>
       {Array.from({ length: 12 }, (_, tick) => (
-        <mesh key={tick} position={[Math.sin((tick / 12) * Math.PI * 2) * 0.24, Math.cos((tick / 12) * Math.PI * 2) * 0.24, 0.045]} rotation-z={-(tick / 12) * Math.PI * 2} material={solidMaterial(PALETTE.trim)}>
+        <mesh key={tick} position={[Math.sin((tick / 12) * Math.PI * 2) * 0.24, Math.cos((tick / 12) * Math.PI * 2) * 0.24, 0.045]} rotation-z={-(tick / 12) * Math.PI * 2} material={solidMaterial(palette.trim)}>
           <boxGeometry args={[0.012, tick % 3 === 0 ? 0.05 : 0.025, 0.005]} />
         </mesh>
       ))}
       <group position-z={0.05}>
-        <mesh ref={hour} material={solidMaterial(PALETTE.trimDark)}>
+        <mesh ref={hour} material={solidMaterial(palette.trimDark)}>
           <boxGeometry args={[0.022, 0.15, 0.006]} />
         </mesh>
-        <mesh ref={minute} position-z={0.004} material={solidMaterial(PALETTE.trim)}>
+        <mesh ref={minute} position-z={0.004} material={solidMaterial(palette.trim)}>
           <boxGeometry args={[0.014, 0.22, 0.006]} />
         </mesh>
       </group>
-      <mesh position={[0, -0.33, 0]} material={solidMaterial(PALETTE.trim)}>
+      <mesh position={[0, -0.33, 0]} material={solidMaterial(palette.trim)}>
         <boxGeometry args={[0.36, 0.06, 0.16]} />
       </mesh>
     </group>
@@ -128,6 +131,7 @@ function DeskClock() {
 }
 
 function BallMachine() {
+  const palette = usePalette()
   const ball = useRef<Mesh>(null)
   const time = useRef(0)
   useFrame((_, delta) => {
@@ -153,7 +157,7 @@ function BallMachine() {
           <sphereGeometry args={[0.055, 10, 8]} />
         </mesh>
       ))}
-      <mesh position={[0, 0.3, 0.26]} rotation-x={Math.PI / 2} material={solidMaterial(PALETTE.trimDark)}>
+      <mesh position={[0, 0.3, 0.26]} rotation-x={Math.PI / 2} material={solidMaterial(palette.trimDark)}>
         <cylinderGeometry args={[0.06, 0.06, 0.14, 12]} />
       </mesh>
       <mesh ref={ball} material={tennis}>
@@ -164,6 +168,7 @@ function BallMachine() {
 }
 
 function Padlock() {
+  const palette = usePalette()
   const shackle = useRef<Group>(null)
   const time = useRef(0)
   useFrame((_, delta) => {
@@ -180,15 +185,15 @@ function Padlock() {
       <mesh position={[0, 0.3, 0]} material={solidMaterial('#c9a227')}>
         <boxGeometry args={[0.42, 0.36, 0.16]} />
       </mesh>
-      <mesh position={[0, 0.3, 0.082]} material={glowMaterial(PALETTE.glowCyan)}>
+      <mesh position={[0, 0.3, 0.082]} material={glowMaterial(SHARED_COLORS.glowCyan)}>
         <boxGeometry args={[0.32, 0.26, 0.005]} />
       </mesh>
-      <mesh position={[0, 0.27, 0.088]} rotation-x={Math.PI / 2} material={solidMaterial(PALETTE.trimDark)}>
+      <mesh position={[0, 0.27, 0.088]} rotation-x={Math.PI / 2} material={solidMaterial(palette.trimDark)}>
         <cylinderGeometry args={[0.03, 0.03, 0.01, 12]} />
       </mesh>
       <group ref={shackle} position-y={0.52}>
         <group position-x={-0.12}>
-          <mesh rotation-z={0} position={[0.12, 0, 0]} material={solidMaterial(PALETTE.metal)}>
+          <mesh rotation-z={0} position={[0.12, 0, 0]} material={solidMaterial(palette.metal)}>
             <torusGeometry args={[0.12, 0.028, 8, 20, Math.PI]} />
           </mesh>
         </group>
@@ -198,9 +203,10 @@ function Padlock() {
 }
 
 function MiniBoard() {
+  const palette = usePalette()
   return (
     <group position-y={0.36}>
-      <mesh material={solidMaterial(PALETTE.trimDark)}>
+      <mesh material={solidMaterial(palette.trimDark)}>
         <boxGeometry args={[0.66, 0.5, 0.06]} />
       </mesh>
       <CanvasPanel
@@ -231,7 +237,7 @@ function MiniBoard() {
           context.textAlign = 'left'
         }}
       />
-      <mesh position={[0, -0.32, 0]} material={solidMaterial(PALETTE.trim)}>
+      <mesh position={[0, -0.32, 0]} material={solidMaterial(palette.trim)}>
         <boxGeometry args={[0.3, 0.14, 0.14]} />
       </mesh>
     </group>
@@ -240,6 +246,7 @@ function MiniBoard() {
 
 /** A tiny model of this lab, with a blinking "you are here" light. */
 function LabDiorama() {
+  const palette = usePalette()
   const dot = useRef<Mesh>(null)
   const time = useRef(0)
   useFrame((_, delta) => {
@@ -251,10 +258,10 @@ function LabDiorama() {
   const scale = 1 / 110
   return (
     <group position-y={0.08}>
-      <mesh material={solidMaterial(PALETTE.trimDark)}>
+      <mesh material={solidMaterial(palette.trimDark)}>
         <cylinderGeometry args={[0.48, 0.5, 0.05, 24]} />
       </mesh>
-      <mesh position-y={0.07} material={solidMaterial(PALETTE.panel)}>
+      <mesh position-y={0.07} material={solidMaterial(palette.panel)}>
         <cylinderGeometry args={[HUB.radius * scale, HUB.radius * scale, 0.09, 20]} />
       </mesh>
       {WING_IDS.map((wing) => {
@@ -265,14 +272,14 @@ function LabDiorama() {
             <mesh position={[0, 0.06, -radial]} material={solidMaterial(color)}>
               <boxGeometry args={[width * scale, 0.07, depth * scale]} />
             </mesh>
-            <mesh position={[0, 0.05, -((HUB.radius + CORRIDOR.end) / 2) * scale]} material={solidMaterial(PALETTE.panelDark)}>
+            <mesh position={[0, 0.05, -((HUB.radius + CORRIDOR.end) / 2) * scale]} material={solidMaterial(palette.panelDark)}>
               <boxGeometry args={[CORRIDOR.width * scale, 0.05, (CORRIDOR.end - HUB.radius) * scale]} />
             </mesh>
           </group>
         )
       })}
       <group rotation-y={-WINGS.projects.angle * DEG}>
-        <mesh ref={dot} position={[0, 0.14, -(CORRIDOR.end + WINGS.projects.depth / 2) * scale]} material={glowMaterial(PALETTE.glowGold)}>
+        <mesh ref={dot} position={[0, 0.14, -(CORRIDOR.end + WINGS.projects.depth / 2) * scale]} material={glowMaterial(SHARED_COLORS.glowGold)}>
           <sphereGeometry args={[0.025, 8, 6]} />
         </mesh>
       </group>
@@ -283,7 +290,7 @@ function LabDiorama() {
 function Hologram() {
   const group = useRef<Group>(null)
   const edges = useMemo(() => new EdgesGeometry(new IcosahedronGeometry(0.25, 0)), [])
-  const material = useMemo(() => new LineBasicMaterial({ color: PALETTE.glowCyan, toneMapped: false }), [])
+  const material = useMemo(() => new LineBasicMaterial({ color: SHARED_COLORS.glowCyan, toneMapped: false }), [])
   useFrame((_, delta) => {
     if (group.current !== null) {
       group.current.rotation.y += delta * 0.8

@@ -21,7 +21,7 @@ import {
 import { placePlayer, runtime } from '../runtime'
 import { formatSeconds } from '../ui/records'
 import { FOAM_TAG, PAD_TAG, type CourseId } from '../world/courses'
-import { PALETTE } from '../world/palette'
+import { SHARED_COLORS } from '../world/palette'
 import { ZoneGroup } from '../world/StaticWorld'
 import { glowMaterial } from '../exhibits/common'
 
@@ -63,7 +63,7 @@ function DataCore({ spot }: { spot: CoreSpot }) {
   const collected = useGameStore((state) => state.collected.includes(spot.id))
   const group = useRef<Group>(null)
   const halo = useMemo(
-    () => new MeshBasicMaterial({ color: PALETTE.glowCyan, transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
+    () => new MeshBasicMaterial({ color: SHARED_COLORS.glowCyan, transparent: true, opacity: 0.35, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
     [],
   )
   useFrame((_, delta) => {
@@ -87,7 +87,7 @@ function DataCore({ spot }: { spot: CoreSpot }) {
   }
   return (
     <group ref={group} position={spot.position}>
-      <mesh material={glowMaterial(PALETTE.glowCyan)}>
+      <mesh material={glowMaterial(SHARED_COLORS.glowCyan)}>
         <octahedronGeometry args={[0.2, 0]} />
       </mesh>
       <mesh material={halo} rotation-x={Math.PI / 2}>
@@ -215,7 +215,7 @@ function LapRing({ position, yaw, isNext, isStart }: { position: Vec3Tuple; yaw:
     }
   })
   return (
-    <mesh ref={mesh} position={position} rotation-y={yaw} material={glowMaterial(isNext ? PALETTE.glowGold : isStart ? '#ffffff' : PALETTE.glowCyan)}>
+    <mesh ref={mesh} position={position} rotation-y={yaw} material={glowMaterial(isNext ? SHARED_COLORS.glowGold : isStart ? '#ffffff' : SHARED_COLORS.glowCyan)}>
       <torusGeometry args={[1.25, isNext ? 0.07 : 0.04, 6, 32]} />
     </mesh>
   )

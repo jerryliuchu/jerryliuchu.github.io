@@ -7,7 +7,8 @@
 // VITE_TEST_HOOKS=1 (`npm run build:e2e`): tour (every tour stop), views (every named view), panels (every panel), and
 // og (1200×630 candidates for the link-preview image, without the HUD; copy the chosen one to public/og.jpg).
 //
-// Rendering uses software WebGL, like CI. Set CAPTURE_GPU=1 to use this Mac's GPU instead, for nicer images.
+// Rendering uses software WebGL, like CI. Set CAPTURE_GPU=1 to use this Mac's GPU instead, for nicer images, and
+// CAPTURE_THEME=dark for the dark theme.
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
@@ -24,6 +25,10 @@ const browser = await chromium.launch({
 })
 const viewport = scenario === 'og' ? { width: 1200, height: 630 } : { width: 1280, height: 800 }
 const page = await browser.newPage({ viewport })
+// CAPTURE_THEME=dark captures the dark theme (the visitor's stored choice, as the site's boot script reads it).
+if (process.env.CAPTURE_THEME === 'dark') {
+  await page.addInitScript(() => localStorage.setItem('jerry-lab:theme', JSON.stringify('dark')))
+}
 page.on('console', (message) => {
   if (process.env.CAPTURE_VERBOSE === '1' || message.type() === 'error' || message.type() === 'warning') {
     console.log(`[browser ${message.type()}] ${message.text()}`)

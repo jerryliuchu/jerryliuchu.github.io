@@ -1,11 +1,13 @@
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { runnerImport, type Plugin, type ViteDevServer } from 'vite'
+import { runnerImport, type HtmlTagDescriptor, type Plugin, type ViteDevServer } from 'vite'
+import { THEME_BOOT_SCRIPT } from '../src/theme/theme.ts'
 
 /**
  * Replaces `<!--quick-view:page-->` and `<!--quick-view:fallback-->` in an HTML entry with the Quick view rendered to
  * static markup from the content files. The dev server renders it on each request (so content edits show on
- * reload); a build renders it once.
+ * reload); a build renders it once. Every page also gets the theme boot script in its <head>, so a visitor who chose
+ * dark mode never sees a flash of the light page.
  */
 const MARKER = /<!--\s*quick-view:(page|fallback)\s*-->/g
 const RENDER_MODULE_PATH = 'src/quick/renderQuickView.tsx'
@@ -30,8 +32,9 @@ export function quickViewPrerender(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       async handler(html, context) {
+        const themeBoot: HtmlTagDescriptor = { tag: 'script', children: THEME_BOOT_SCRIPT, injectTo: 'head' }
         if (!html.includes('quick-view:')) {
-          return html
+          return { html, tags: [themeBoot] }
         }
         const renderModule =
           devServer !== undefined
@@ -43,7 +46,7 @@ export function quickViewPrerender(): Plugin {
           return renderModule.renderQuickView(mode)
         })
         console.info(`[quick-view-prerender] ${context.path}: rendered ${replaced} Quick view block(s)`)
-        return result
+        return { html: result, tags: [themeBoot] }
       },
     },
   }

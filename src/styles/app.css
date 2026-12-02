@@ -6,6 +6,9 @@
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/600.css';
 
+/* `dark:` utilities apply under <html data-theme="dark"> (set by src/theme/theme.ts), not the OS setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /* The lab's design tokens, shared by the 3D lab's overlays, the Quick view and the fallback. */
 @theme {
   --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -22,12 +25,41 @@
   --color-lab-gold-deep: #8a5a00;
   --color-lab-blue: #003262;
   --color-lab-night: #0b1520;
+  /* A solid button or selected tab: dark ink on the light theme, cyan on the dark one. */
+  --color-lab-primary: #0e1a26;
+  --color-lab-on-primary: #ffffff;
 
   --color-wing-work: #12c6e3;
   --color-wing-projects: #8b7cf6;
   --color-wing-education: #fdb515;
   --color-wing-hobbies: #39d98a;
   --color-wing-about: #ff7a6b;
+}
+
+/*
+ * The dark theme: the same tokens, darker. Tailwind's utilities read these variables, so every class follows. Light
+ * is the default (no attribute); the inline boot script sets data-theme before the first paint.
+ */
+:root {
+  --lab-grid-line: rgb(14 26 38 / 0.045);
+  --lab-shadow: rgb(14 26 38 / 0.06);
+  --lab-dashed: rgb(14 26 38 / 0.3);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-lab-bg: #0c131b;
+  --color-lab-panel: #15202b;
+  --color-lab-ink: #e6edf3;
+  --color-lab-muted: #9fb0c2;
+  --color-lab-line: rgb(230 237 243 / 0.14);
+  --color-lab-cyan-deep: #5fd8ec;
+  --color-lab-gold-deep: #f2c45a;
+  --color-lab-night: #070c12;
+  --color-lab-primary: #12c6e3;
+  --color-lab-on-primary: #04121a;
+  --lab-grid-line: rgb(230 237 243 / 0.04);
+  --lab-shadow: rgb(0 0 0 / 0.35);
+  --lab-dashed: rgb(230 237 243 / 0.3);
 }
 
 @layer base {
@@ -50,8 +82,8 @@
   .lab-grid-bg {
     background-color: var(--color-lab-bg);
     background-image:
-      linear-gradient(rgb(14 26 38 / 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(14 26 38 / 0.045) 1px, transparent 1px);
+      linear-gradient(var(--lab-grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--lab-grid-line) 1px, transparent 1px);
     background-size: 32px 32px;
   }
   .lab-kicker {
@@ -65,7 +97,7 @@
     background: var(--color-lab-panel);
     border: 1px solid var(--color-lab-line);
     border-radius: 16px;
-    box-shadow: 0 1px 2px rgb(14 26 38 / 0.04), 0 8px 28px rgb(14 26 38 / 0.06);
+    box-shadow: 0 1px 2px var(--lab-shadow), 0 8px 28px var(--lab-shadow);
   }
   .lab-button {
     display: inline-flex;
@@ -93,9 +125,9 @@
     box-shadow: 0 4px 14px rgb(18 198 227 / 0.25);
   }
   .lab-button-primary {
-    background: var(--color-lab-ink);
-    border-color: var(--color-lab-ink);
-    color: #fff;
+    background: var(--color-lab-primary);
+    border-color: var(--color-lab-primary);
+    color: var(--color-lab-on-primary);
   }
   .lab-button-primary:hover {
     border-color: var(--color-lab-cyan);
@@ -113,7 +145,7 @@
   .lab-placeholder {
     display: inline-block;
     padding: 0.05rem 0.5rem;
-    border: 1px dashed rgb(14 26 38 / 0.3);
+    border: 1px dashed var(--lab-dashed);
     border-radius: 6px;
     color: var(--color-lab-muted);
     font-family: var(--font-mono);
@@ -147,6 +179,16 @@
   }
   .js .qv-carousel-controls {
     display: flex;
+  }
+  .qv-theme-toggle {
+    display: none;
+  }
+  .js .qv-theme-toggle {
+    display: inline-flex;
+  }
+  .qv-theme-toggle[aria-pressed='true'] {
+    border-color: var(--color-lab-cyan-deep);
+    color: var(--color-lab-cyan-deep);
   }
 }
 

@@ -9,6 +9,8 @@ export function StartScreen({ ready, onEnter }: { ready: boolean; onEnter: () =>
   const isTouch = useGameStore((state) => state.isTouch)
   const sound = useGameStore((state) => state.settings.sound)
   const updateSettings = useGameStore((state) => state.updateSettings)
+  const theme = useGameStore((state) => state.theme)
+  const setTheme = useGameStore((state) => state.setTheme)
 
   return (
     <div className="fixed inset-0 z-30 flex items-end bg-gradient-to-t from-lab-bg via-lab-bg/75 to-lab-bg/0 sm:items-center sm:bg-gradient-to-r sm:from-lab-bg sm:via-lab-bg/80 sm:to-lab-bg/0">
@@ -38,15 +40,27 @@ export function StartScreen({ ready, onEnter }: { ready: boolean; onEnter: () =>
           </a>
         </div>
 
-        <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-sm text-lab-muted">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-lab-cyan-deep"
-            checked={sound}
-            onChange={(event) => updateSettings({ sound: event.target.checked })}
-          />
-          Sound
-        </label>
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-lab-muted">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-lab-cyan-deep"
+              checked={sound}
+              onChange={(event) => updateSettings({ sound: event.target.checked })}
+            />
+            Sound
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-lab-muted">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-lab-cyan-deep"
+              checked={theme === 'dark'}
+              onChange={(event) => setTheme(event.target.checked ? 'dark' : 'light')}
+              data-testid="dark-mode-toggle"
+            />
+            Dark mode
+          </label>
+        </div>
 
         <p className="mt-5 font-mono text-xs leading-relaxed text-lab-muted">
           {isTouch

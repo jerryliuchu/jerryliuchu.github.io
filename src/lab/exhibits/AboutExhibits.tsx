@@ -11,7 +11,7 @@ import { ABOUT_PLACES, FACE_RIGHT } from '../placements'
 import { drawScreenBackground, drawWrapped, FONT, SCREEN_COLORS } from '../textures/canvas'
 import { CanvasPanel } from '../textures/CanvasPanel'
 import { drawTerminal } from '../textures/signs'
-import { PALETTE } from '../world/palette'
+import { usePalette } from '../world/usePalette'
 import { glowMaterial, InteractableOnly, solidMaterial, WingSpace, wingBox } from './common'
 
 const ACCENT = WINGS.about.color
@@ -25,6 +25,7 @@ function openExternal(url: string): void {
 
 /** Jerry's Office: the bio terminal and photo, the faith corner, and ways to get in touch. */
 export function AboutExhibits() {
+  const palette = usePalette()
   const openAbout = () => {
     sound.play('beep')
     openPanel({ kind: 'info', topic: 'about' })
@@ -42,7 +43,7 @@ export function AboutExhibits() {
           drawTerminal(context, width, height, { kicker: 'About me', title: PROFILE.name, body: PROFILE.bio, accent: ACCENT, footer: 'Use for links & résumé' })
         }
       />
-      <mesh position={[monitor.position[0], monitor.position[1], monitor.position[2] - 0.03]} material={solidMaterial(PALETTE.trimDark)}>
+      <mesh position={[monitor.position[0], monitor.position[1], monitor.position[2] - 0.03]} material={solidMaterial(palette.trimDark)}>
         <boxGeometry args={[monitor.size[0] + 0.08, monitor.size[1] + 0.08, 0.04]} />
       </mesh>
       <InteractableOnly
@@ -169,6 +170,7 @@ function FaithCorner() {
 }
 
 function ResumePrinter() {
+  const palette = usePalette()
   const { position, yaw } = ABOUT_PLACES.printer
   const paper = useRef<Mesh>(null)
   const printedAt = useRef(-10)
@@ -185,10 +187,10 @@ function ResumePrinter() {
   return (
     <>
       <group position={[position[0], position[1] + 0.9, position[2]]} rotation-y={yaw}>
-        <mesh position-y={0.15} material={solidMaterial(PALETTE.panel)}>
+        <mesh position-y={0.15} material={solidMaterial(palette.panel)}>
           <boxGeometry args={[0.6, 0.3, 0.45]} />
         </mesh>
-        <mesh position={[0, 0.31, -0.05]} material={solidMaterial(PALETTE.trim)}>
+        <mesh position={[0, 0.31, -0.05]} material={solidMaterial(palette.trim)}>
           <boxGeometry args={[0.5, 0.04, 0.3]} />
         </mesh>
         <mesh position={[0.2, 0.2, 0.226]} material={glowMaterial(ACCENT)}>
@@ -322,6 +324,7 @@ function LinkTerminal({ place, title, detail, url, id }: { place: { position: [n
 }
 
 function CoffeeMachine() {
+  const palette = usePalette()
   const { position, yaw } = ABOUT_PLACES.coffee
   const stream = useRef<Mesh>(null)
   const fill = useRef<Mesh>(null)
@@ -342,10 +345,10 @@ function CoffeeMachine() {
   return (
     <>
       <group position={[position[0], position[1] + 0.95, position[2]]} rotation-y={yaw}>
-        <mesh position={[0, 0.3, -0.1]} material={solidMaterial(PALETTE.trimDark)}>
+        <mesh position={[0, 0.3, -0.1]} material={solidMaterial(palette.trimDark)}>
           <boxGeometry args={[0.45, 0.6, 0.35]} />
         </mesh>
-        <mesh position={[0, 0.5, 0.09]} material={solidMaterial(PALETTE.metal)}>
+        <mesh position={[0, 0.5, 0.09]} material={solidMaterial(palette.metal)}>
           <boxGeometry args={[0.35, 0.08, 0.12]} />
         </mesh>
         <mesh position={[0.15, 0.4, 0.081]} material={glowMaterial(ACCENT)}>

@@ -8,11 +8,13 @@ import { WINGS } from '../layout'
 import { EDUCATION_PLACES, FACE_LEFT, FACE_RIGHT } from '../placements'
 import { drawImageContained, drawScreenBackground, drawWrapped, FONT, SCREEN_COLORS } from '../textures/canvas'
 import { CanvasPanel } from '../textures/CanvasPanel'
-import { PALETTE } from '../world/palette'
+import { SHARED_COLORS } from '../world/palette'
+import { usePalette } from '../world/usePalette'
 import { InteractableOnly, solidMaterial, WingSpace, wingBox } from './common'
 
 /** The Archive: the degree display, a GPA readout, and a shelf of course cartridges to pull out. */
 export function EducationExhibits() {
+  const palette = usePalette()
   const openEducation = () => {
     sound.play('beep')
     openPanel({ kind: 'info', topic: 'education' })
@@ -27,12 +29,12 @@ export function EducationExhibits() {
         version="diploma"
         images={[EDUCATION.seal]}
         draw={(context, width, height, images) => {
-          context.fillStyle = '#f7f3e8'
+          context.fillStyle = palette.paper
           context.fillRect(0, 0, width, height)
-          context.strokeStyle = PALETTE.berkeleyBlue
+          context.strokeStyle = SHARED_COLORS.berkeleyBlue
           context.lineWidth = 14
           context.strokeRect(24, 24, width - 48, height - 48)
-          context.strokeStyle = PALETTE.berkeleyGold
+          context.strokeStyle = SHARED_COLORS.berkeleyGold
           context.lineWidth = 4
           context.strokeRect(46, 46, width - 92, height - 92)
           const seal = images.get(EDUCATION.seal)
@@ -46,7 +48,7 @@ export function EducationExhibits() {
           context.fillStyle = '#8a5a00'
           context.fillText('EDUCATION', textX, 130)
           context.letterSpacing = '0px'
-          context.fillStyle = PALETTE.berkeleyBlue
+          context.fillStyle = SHARED_COLORS.berkeleyBlue
           context.font = `700 50px ${FONT.sans}`
           drawWrapped(context, EDUCATION.school, textX, 180, width - textX - 90, 60, 2)
           context.font = `600 36px ${FONT.sans}`
@@ -109,10 +111,11 @@ export function EducationExhibits() {
   )
 }
 
-const CARTRIDGE_COLORS = [PALETTE.berkeleyBlue, '#1f4e8c', PALETTE.berkeleyBlue, '#1f4e8c', PALETTE.berkeleyBlue, '#1f4e8c']
+const CARTRIDGE_COLORS = [SHARED_COLORS.berkeleyBlue, '#1f4e8c', SHARED_COLORS.berkeleyBlue, '#1f4e8c', SHARED_COLORS.berkeleyBlue, '#1f4e8c']
 
 /** A course as a cartridge on the shelf: using it slides it out and opens the course list with it highlighted. */
 function CourseCartridge({ course, index }: { course: string; index: number }) {
+  const palette = usePalette()
   const [x, y, z0] = EDUCATION_PLACES.firstCartridge
   const z = z0 - index * EDUCATION_PLACES.cartridgeSpacing
   const group = useRef<Group>(null)
@@ -132,7 +135,7 @@ function CourseCartridge({ course, index }: { course: string; index: number }) {
         <mesh material={solidMaterial(CARTRIDGE_COLORS[index % CARTRIDGE_COLORS.length]!)}>
           <boxGeometry args={[0.42, 0.5, 0.16]} />
         </mesh>
-        <mesh position={[0, 0.23, 0]} material={solidMaterial(PALETTE.berkeleyGold)}>
+        <mesh position={[0, 0.23, 0]} material={solidMaterial(SHARED_COLORS.berkeleyGold)}>
           <boxGeometry args={[0.43, 0.04, 0.17]} />
         </mesh>
         <CanvasPanel
@@ -142,12 +145,12 @@ function CourseCartridge({ course, index }: { course: string; index: number }) {
           rotation={[0, FACE_LEFT, 0]}
           version={course}
           draw={(context, width, height) => {
-            context.fillStyle = '#f7f3e8'
+            context.fillStyle = palette.paper
             context.fillRect(0, 0, width, height)
-            context.fillStyle = PALETTE.berkeleyGold
+            context.fillStyle = SHARED_COLORS.berkeleyGold
             context.fillRect(0, 0, width, 18)
             context.textBaseline = 'top'
-            context.fillStyle = PALETTE.berkeleyBlue
+            context.fillStyle = SHARED_COLORS.berkeleyBlue
             context.font = `700 34px ${FONT.sans}`
             drawWrapped(context, course, 16, 40, width - 32, 42, 6)
           }}

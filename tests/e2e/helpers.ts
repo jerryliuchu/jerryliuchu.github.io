@@ -17,6 +17,7 @@ export interface LabState {
   triangles: number
   overlay: string | null
   mapOpen: boolean
+  theme: string
   activity: string | null
 }
 

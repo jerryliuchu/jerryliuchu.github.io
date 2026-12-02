@@ -9,7 +9,8 @@ with more about me, parkour courses, and eight hidden data cores. A 2D quick vie
 
 Controls: WASD or arrows to move, Shift to sprint, Space to jump, E or click to use, Tab for the map (you keep
 walking while it's open), Esc for the menu. On phones: a joystick under the left thumb, drag to look, Jump/Use buttons,
-and a tap on the minimap for the full map.
+and a tap on the minimap for the full map. Dark mode is a switch on the start screen, in the menu, and on the Quick
+view; the choice is remembered for both.
 
 ## Adding a job or a project
 

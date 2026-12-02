@@ -10,7 +10,8 @@ import { CORRIDOR, DEG, HUB, LOBBY_FRAME, polar, toWorld, VAULT, WINGS } from '.
 import { FACE_LEFT, FACE_RIGHT, LOBBY_PLACES } from '../placements'
 import { CanvasPanel } from '../textures/CanvasPanel'
 import { drawSign, drawTerminal } from '../textures/signs'
-import { PALETTE } from '../world/palette'
+import { SHARED_COLORS } from '../world/palette'
+import { usePalette } from '../world/usePalette'
 import { ZoneGroup } from '../world/StaticWorld'
 import { frameBox, glowMaterial, InteractableOnly, solidMaterial } from './common'
 
@@ -32,6 +33,7 @@ export function HubExhibits() {
 }
 
 function DoorSigns() {
+  const palette = usePalette()
   const signY = HUB.catwalkTop - HUB.catwalkThickness - 0.75
   return (
     <>
@@ -48,7 +50,7 @@ function DoorSigns() {
               }
             />
             {[-1.5, 1.5].map((x) => (
-              <mesh key={x} position={[x, 0.6, 0]} material={solidMaterial(PALETTE.trimDark)}>
+              <mesh key={x} position={[x, 0.6, 0]} material={solidMaterial(palette.trimDark)}>
                 <boxGeometry args={[0.04, 0.4, 0.04]} />
               </mesh>
             ))}
@@ -60,7 +62,7 @@ function DoorSigns() {
           pixels={[1024, 256]}
           size={[3.2, 0.8]}
           version="arrivals"
-          draw={(context, width, height) => drawSign(context, width, height, { number: '00', title: 'Arrivals', subtitle: 'Elevator · Welcome desk', accent: PALETTE.glowGold })}
+          draw={(context, width, height) => drawSign(context, width, height, { number: '00', title: 'Arrivals', subtitle: 'Elevator · Welcome desk', accent: SHARED_COLORS.glowGold })}
         />
       </group>
     </>
@@ -106,8 +108,8 @@ function HoloMap() {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
     return {
-      lines: { geometry, material: new LineBasicMaterial({ color: PALETTE.glowCyan, transparent: true, opacity: 0.9, toneMapped: false }) },
-      beam: new MeshBasicMaterial({ color: PALETTE.glowCyan, transparent: true, opacity: 0.12, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
+      lines: { geometry, material: new LineBasicMaterial({ color: SHARED_COLORS.glowCyan, transparent: true, opacity: 0.9, toneMapped: false }) },
+      beam: new MeshBasicMaterial({ color: SHARED_COLORS.glowCyan, transparent: true, opacity: 0.12, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
     }
   }, [])
   useFrame((_, delta) => {
@@ -157,7 +159,7 @@ function WelcomeKiosk() {
               kicker: 'Welcome desk',
               title: `${PROFILE.firstName}'s Underground Lab`,
               body: 'New here? Use this screen for a quick welcome, the controls, and a guided tour of every wing.',
-              accent: PALETTE.glowGold,
+              accent: SHARED_COLORS.glowGold,
               footer: 'E · click · tap',
             })
           }
@@ -194,7 +196,7 @@ function VaultPanel() {
               kicker: 'Vault',
               title: unlocked ? 'Unlocked' : 'Sealed',
               body: `${collected} of ${total} data cores found.`,
-              accent: unlocked ? PALETTE.glowCyan : PALETTE.glowGold,
+              accent: unlocked ? SHARED_COLORS.glowCyan : SHARED_COLORS.glowGold,
             })
           }
         />
@@ -216,9 +218,10 @@ function VaultPanel() {
 
 /** The reward inside the vault: a gold trophy and the message Jerry leaves for finders. */
 function VaultPrize() {
+  const palette = usePalette()
   const [x, , z] = LOBBY_PLACES.vaultPedestal
   const trophy = useRef<Group>(null)
-  const gold = useMemo(() => glowMaterial(PALETTE.glowGold), [])
+  const gold = useMemo(() => glowMaterial(SHARED_COLORS.glowGold), [])
   useFrame((_, delta) => {
     if (trophy.current !== null) {
       trophy.current.rotation.y += delta * 0.8
@@ -230,7 +233,7 @@ function VaultPrize() {
         <mesh position-y={0.45} material={gold}>
           <torusKnotGeometry args={[0.22, 0.07, 64, 8]} />
         </mesh>
-        <mesh position-y={0.08} material={solidMaterial(PALETTE.trimDark)}>
+        <mesh position-y={0.08} material={solidMaterial(palette.trimDark)}>
           <cylinderGeometry args={[0.18, 0.24, 0.16, 12]} />
         </mesh>
       </group>

@@ -1,3 +1,5 @@
+import { initThemeToggles } from '../theme/themeToggle'
+
 /**
  * Switches the page to its text version (the Quick view embedded in index.html) when the 3D lab cannot run: no
  * WebGL 2, the lab's code fails to load, an error before the first frame, or no first frame within the timeout.
@@ -19,6 +21,10 @@ export function showFallback(reason: FallbackReason, detail?: unknown): void {
   document.documentElement.classList.add('show-fallback')
   document.body.style.overflow = ''
   window.scrollTo(0, 0)
+  const fallback = document.getElementById('fallback')
+  if (fallback !== null) {
+    initThemeToggles(fallback)
+  }
 }
 
 export function isFallbackShown(): boolean {

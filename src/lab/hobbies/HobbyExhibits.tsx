@@ -16,7 +16,7 @@ import { placePlayer, runtime } from '../runtime'
 import { drawWrapped, FONT } from '../textures/canvas'
 import { CanvasPanel } from '../textures/CanvasPanel'
 import { drawPlaque, drawSign } from '../textures/signs'
-import { PALETTE } from '../world/palette'
+import { usePalette } from '../world/usePalette'
 import { formatRecord, STATION_RECORDS } from '../ui/records'
 import { glowMaterial, InteractableOnly, solidMaterial, WingSpace, wingBox } from '../exhibits/common'
 import { activityRuntime } from './activityRuntime'
@@ -72,6 +72,7 @@ function IntroSign() {
 }
 
 function StationPlaque({ station }: { station: HobbyStationId }) {
+  const palette = usePalette()
   const details = hobbyStation(station)
   const bests = useGameStore((state) => state.bests)
   const placement = HOBBY_PLACES.plaques[station]
@@ -88,7 +89,7 @@ function StationPlaque({ station }: { station: HobbyStationId }) {
           rotation={[-0.3, 0, 0]}
           lit
           version={body}
-          draw={(context, width, height) => drawPlaque(context, width, height, { label: details.title, title: details.statLabel, body, accent: ACCENT })}
+          draw={(context, width, height) => drawPlaque(context, width, height, { label: details.title, title: details.statLabel, body, accent: ACCENT }, palette)}
         />
       </group>
       <InteractableOnly
@@ -275,8 +276,9 @@ function DumbbellStation() {
 }
 
 function Dumbbell() {
-  const plate = solidMaterial(PALETTE.rubber)
-  const bar = solidMaterial(PALETTE.metal)
+  const palette = usePalette()
+  const plate = solidMaterial(palette.rubber)
+  const bar = solidMaterial(palette.metal)
   return (
     <group rotation-y={Math.PI / 2}>
       <mesh rotation-z={Math.PI / 2} material={bar}>
@@ -350,6 +352,7 @@ function finishCurl(completed: boolean): void {
 // ── Running ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function ShoesBench() {
+  const palette = usePalette()
   const shoesOn = useGameStore((state) => state.shoesOn)
   const [x, y, z] = HOBBY_PLACES.shoes
   return (
@@ -363,7 +366,7 @@ function ShoesBench() {
             <mesh position-y={0.012} material={glowMaterial(ACCENT)}>
               <boxGeometry args={[0.13, 0.025, 0.31]} />
             </mesh>
-            <mesh position={[0, 0.11, -0.06]} material={solidMaterial(PALETTE.trim)}>
+            <mesh position={[0, 0.11, -0.06]} material={solidMaterial(palette.trim)}>
               <boxGeometry args={[0.1, 0.04, 0.12]} />
             </mesh>
           </group>
@@ -388,6 +391,7 @@ function ShoesBench() {
 // ── Basketball ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 function Hoop() {
+  const palette = usePalette()
   const holding = useGameStore((state) => state.holdingBall)
   const { rim, rimRadius } = HOBBY_PLACES.hoop
   const [rackX, , rackZ] = HOBBY_PLACES.ballRack.position
@@ -400,7 +404,7 @@ function Hoop() {
       <mesh position={[rim[0], rim[1] - 0.22, rim[2]]} material={solidMaterial('#f4f7fa')}>
         <cylinderGeometry args={[rimRadius * 0.98, rimRadius * 0.62, 0.42, 12, 1, true]} />
       </mesh>
-      <mesh position={[rim[0], rim[1], rim[2] - 0.25]} material={solidMaterial(PALETTE.metal)}>
+      <mesh position={[rim[0], rim[1], rim[2] - 0.25]} material={solidMaterial(palette.metal)}>
         <boxGeometry args={[0.06, 0.04, 0.24]} />
       </mesh>
       {[0, 1, 2].map((index) => (

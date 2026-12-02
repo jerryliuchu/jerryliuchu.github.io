@@ -44,6 +44,7 @@ export interface LabTestHooks {
     pixelRatio: number
     overlay: string | null
     mapOpen: boolean
+    theme: string
     activity: string | null
   }
   teleport(viewpoint: Viewpoint): void
@@ -81,6 +82,7 @@ export function installTestHooks(): void {
         pixelRatio: qualityStats.pixelRatio,
         overlay: store.overlay?.kind ?? null,
         mapOpen: store.mapOpen,
+        theme: store.theme,
         activity: store.activity?.kind ?? null,
       }
     },

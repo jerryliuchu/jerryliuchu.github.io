@@ -11,7 +11,6 @@ import {
 } from '../placements'
 import type { WorldBuilder } from './builder'
 import { crate, desk, plant, serverRack, shelf } from './kit'
-import { PALETTE } from './palette'
 
 /**
  * The static furniture of each wing: everything that never moves. The interactive parts that sit on it (screens,
@@ -29,24 +28,24 @@ export const FURNISHERS: Record<WingId, (builder: WorldBuilder) => void> = {
 function galleryScreenAndConsole(builder: WorldBuilder, accent: string): void {
   const [x, y, z] = GALLERY.screen.position
   const [width, height] = GALLERY.screen.size
-  builder.box([x, y, z - 0.06], [width + 0.5, height + 0.5, 0.1], { color: PALETTE.trimDark, collide: false })
+  builder.box([x, y, z - 0.06], [width + 0.5, height + 0.5, 0.1], { color: builder.palette.trimDark, collide: false })
   builder.box([x, y - height / 2 - 0.3, z - 0.02], [width + 0.5, 0.06, 0.06], { color: accent, kind: 'glow' })
   builder.box([x, y + height / 2 + 0.3, z - 0.02], [width + 0.5, 0.06, 0.06], { color: accent, kind: 'glow' })
   const [cx, , cz] = GALLERY.console.position
   const [cw, ch, cd] = GALLERY.console.size
-  builder.box([cx, (ch - 0.1) / 2, cz], [cw, ch - 0.1, cd], { color: PALETTE.trim })
-  builder.box([cx, ch - 0.05, cz], [cw + 0.1, 0.1, cd + 0.1], { color: PALETTE.panel, collide: false })
+  builder.box([cx, (ch - 0.1) / 2, cz], [cw, ch - 0.1, cd], { color: builder.palette.trim })
+  builder.box([cx, ch - 0.05, cz], [cw + 0.1, 0.1, cd + 0.1], { color: builder.palette.panel, collide: false })
   builder.box([cx, ch - 0.11, cz + cd / 2 + 0.04], [cw, 0.04, 0.03], { color: accent, kind: 'glow' })
-  builder.box([cx, ch - 0.06, cz + 0.05], [0.9, 0.012, 0.3], { color: PALETTE.trimDark, collide: false })
+  builder.box([cx, ch - 0.06, cz + 0.05], [0.9, 0.012, 0.3], { color: builder.palette.trimDark, collide: false })
 }
 
 function workstation(builder: WorldBuilder, base: [number, number, number], screenColor: string): void {
   desk(builder, base, [2, 0.76, 0.8])
   const [x, y, z] = base
   for (const offset of [-0.45, 0.45]) {
-    builder.box([x + offset, y + 1.12, z - 0.18], [0.8, 0.5, 0.05], { color: PALETTE.trimDark, collide: false })
+    builder.box([x + offset, y + 1.12, z - 0.18], [0.8, 0.5, 0.05], { color: builder.palette.trimDark, collide: false })
     builder.box([x + offset, y + 1.12, z - 0.15], [0.72, 0.42, 0.01], { color: screenColor, kind: 'glow' })
-    builder.box([x + offset, y + 0.82, z - 0.2], [0.08, 0.14, 0.08], { color: PALETTE.trim, collide: false })
+    builder.box([x + offset, y + 0.82, z - 0.2], [0.08, 0.14, 0.08], { color: builder.palette.trim, collide: false })
   }
 }
 
@@ -59,14 +58,14 @@ function furnishWork(builder: WorldBuilder): void {
   const count = WORK_SLIDES.length
   for (let index = 0; index < count; index++) {
     const z = count === 1 ? nearZ : nearZ + ((farZ - nearZ) * index) / (count - 1)
-    builder.cylinder([x, 0, z], 0.28, 0.9, { color: PALETTE.trim, segments: 8, collide: true })
+    builder.cylinder([x, 0, z], 0.28, 0.9, { color: builder.palette.trim, segments: 8, collide: true })
     builder.cylinder([x, 0.9, z], 0.3, 0.05, { color: accent, kind: 'glow', segments: 8 })
   }
   // The patent display case: a pedestal and a glass case (the document inside is in PatentCase.tsx).
   const [px, , pz] = WORK_PLACES.patentCase.position
-  builder.box([px, 0.5, pz], [0.85, 1, 1.1], { color: PALETTE.trim, yaw: WORK_PLACES.patentCase.yaw })
-  builder.box([px, 1.4, pz], [0.75, 0.8, 1.0], { color: PALETTE.glass, kind: 'glass', collide: true, yaw: WORK_PLACES.patentCase.yaw })
-  builder.box([px, 1.01, pz], [0.9, 0.03, 1.15], { color: PALETTE.glowGold, kind: 'glow', yaw: WORK_PLACES.patentCase.yaw })
+  builder.box([px, 0.5, pz], [0.85, 1, 1.1], { color: builder.palette.trim, yaw: WORK_PLACES.patentCase.yaw })
+  builder.box([px, 1.4, pz], [0.75, 0.8, 1.0], { color: builder.palette.glass, kind: 'glass', collide: true, yaw: WORK_PLACES.patentCase.yaw })
+  builder.box([px, 1.01, pz], [0.9, 0.03, 1.15], { color: builder.palette.glowGold, kind: 'glow', yaw: WORK_PLACES.patentCase.yaw })
   for (const rack of WORK_PLACES.racks) {
     serverRack(builder, rack, { yaw: -Math.PI / 2, height: WORK_PLACES.rackHeight })
   }
@@ -84,25 +83,25 @@ function furnishProjects(builder: WorldBuilder): void {
   const pedestals = PROJECT_PLACES.pedestals.slice(0, Math.min(PROJECT_SLIDES.length, PROJECT_PLACES.pedestals.length))
   for (const pedestal of pedestals) {
     const [x, , z] = pedestal.position
-    builder.cylinder([x, 0, z], 0.62, 0.12, { color: PALETTE.trimDark, segments: 6 })
-    builder.cylinder([x, 0, z], 0.52, PROJECT_PLACES.pedestalHeight, { color: PALETTE.panel, segments: 6, collide: true })
+    builder.cylinder([x, 0, z], 0.62, 0.12, { color: builder.palette.trimDark, segments: 6 })
+    builder.cylinder([x, 0, z], 0.52, PROJECT_PLACES.pedestalHeight, { color: builder.palette.panel, segments: 6, collide: true })
     builder.cylinder([x, PROJECT_PLACES.pedestalHeight, z], 0.56, 0.05, { color: accent, kind: 'glow', segments: 6 })
   }
   const [bx, by, bz] = PROJECT_PLACES.pegboard.position
   const [bw, bh] = PROJECT_PLACES.pegboard.size
-  builder.box([bx, by, bz + 0.035], [bw + 0.3, bh + 0.3, 0.05], { color: PALETTE.trimDark, collide: false })
+  builder.box([bx, by, bz + 0.035], [bw + 0.3, bh + 0.3, 0.05], { color: builder.palette.trimDark, collide: false })
   builder.box([bx, by - bh / 2 - 0.2, bz + 0.03], [bw + 0.3, 0.05, 0.06], { color: accent, kind: 'glow' })
-  crate(builder, PROJECT_PLACES.cabinet.position, PROJECT_PLACES.cabinet.size, { color: PALETTE.panelDark })
+  crate(builder, PROJECT_PLACES.cabinet.position, PROJECT_PLACES.cabinet.size, { color: builder.palette.panelDark })
   shelf(builder, PROJECT_PLACES.shelf.position, PROJECT_PLACES.shelf.width, { depth: PROJECT_PLACES.shelf.depth })
   // A workbench of half-built prototypes in the middle.
   desk(builder, [0, 0, -28.2], [3.2, 0.9, 1.2])
-  for (const [offset, height, color] of [
-    [-1.1, 0.25, PALETTE.metal],
-    [-0.4, 0.4, accent],
-    [0.5, 0.18, PALETTE.glowGold],
-    [1.1, 0.32, PALETTE.metalDark],
+  for (const [offset, height, color, kind] of [
+    [-1.1, 0.25, builder.palette.metal, 'solid'],
+    [-0.4, 0.4, accent, 'solid'],
+    [0.5, 0.18, builder.palette.glowGold, 'glow'],
+    [1.1, 0.32, builder.palette.metalDark, 'solid'],
   ] as const) {
-    builder.box([offset, 0.9 + height / 2, -28.2], [0.35, height, 0.35], { color, kind: color === PALETTE.glowGold ? 'glow' : 'solid', collide: false, yaw: offset })
+    builder.box([offset, 0.9 + height / 2, -28.2], [0.35, height, 0.35], { color, kind, collide: false, yaw: offset })
   }
   plant(builder, [-10.2, 0, -39.2], 1.2)
   plant(builder, [10.2, 0, -39.2], 1.2)
@@ -112,34 +111,34 @@ function furnishEducation(builder: WorldBuilder): void {
   const accent = WINGS.education.color
   const [dx, dy, dz] = EDUCATION_PLACES.diploma.position
   const [dw, dh] = EDUCATION_PLACES.diploma.size
-  builder.box([dx, dy, dz - 0.05], [dw + 0.4, dh + 0.4, 0.08], { color: PALETTE.berkeleyBlue, collide: false })
+  builder.box([dx, dy, dz - 0.05], [dw + 0.4, dh + 0.4, 0.08], { color: builder.palette.berkeleyBlue, collide: false })
   builder.box([dx, dy, dz - 0.04], [dw + 0.16, dh + 0.16, 0.04], { color: accent, kind: 'glow' })
   const [gx, gy, gz] = EDUCATION_PLACES.gpa.position
   const [gw, gh] = EDUCATION_PLACES.gpa.size
-  builder.box([gx - 0.05, gy, gz], [0.08, gh + 0.3, gw + 0.3], { color: PALETTE.trimDark, collide: false })
+  builder.box([gx - 0.05, gy, gz], [0.08, gh + 0.3, gw + 0.3], { color: builder.palette.trimDark, collide: false })
   // The course shelf: a two-level shelf unit along the right wall.
   const [sx, , sz] = EDUCATION_PLACES.courseShelf.position
   const shelfWidth = EDUCATION_PLACES.courseShelf.width
-  builder.box([sx + 0.2, 1.1, sz], [0.4, 2.2, shelfWidth], { color: PALETTE.trim })
+  builder.box([sx + 0.2, 1.1, sz], [0.4, 2.2, shelfWidth], { color: builder.palette.trim })
   for (const height of [0.3, 1.05, 1.95]) {
-    builder.box([sx - 0.05, height, sz], [0.55, 0.06, shelfWidth], { color: PALETTE.metal, collide: false })
+    builder.box([sx - 0.05, height, sz], [0.55, 0.06, shelfWidth], { color: builder.palette.metal, collide: false })
     builder.box([sx - 0.33, height - 0.04, sz], [0.02, 0.03, shelfWidth], { color: accent, kind: 'glow' })
   }
-  desk(builder, EDUCATION_PLACES.readingTable.position, [3, 0.8, 1.4] as [number, number, number], { color: PALETTE.wood })
-  builder.box([0.5, 1.15, -30.7], [0.9, 0.55, 0.05], { color: PALETTE.trimDark, collide: false })
+  desk(builder, EDUCATION_PLACES.readingTable.position, [3, 0.8, 1.4] as [number, number, number], { color: builder.palette.wood })
+  builder.box([0.5, 1.15, -30.7], [0.9, 0.55, 0.05], { color: builder.palette.trimDark, collide: false })
   builder.box([0.5, 1.15, -30.67], [0.82, 0.47, 0.01], { color: accent, kind: 'glow' })
   for (const cabinet of [EDUCATION_PLACES.lowCabinet, EDUCATION_PLACES.tallCabinet]) {
-    crate(builder, cabinet.position, cabinet.size, { color: PALETTE.panelDark })
+    crate(builder, cabinet.position, cabinet.size, { color: builder.palette.panelDark })
     const [cx, , cz] = cabinet.position
     const drawers = Math.round(cabinet.size[1] / 0.45)
     for (let drawer = 0; drawer < drawers; drawer++) {
-      builder.box([cx, 0.25 + drawer * 0.45, cz + cabinet.size[2] / 2 + 0.01], [0.35, 0.05, 0.03], { color: PALETTE.metal, collide: false })
+      builder.box([cx, 0.25 + drawer * 0.45, cz + cabinet.size[2] / 2 + 0.01], [0.35, 0.05, 0.03], { color: builder.palette.metal, collide: false })
     }
   }
   // Banners in Berkeley blue and gold.
   for (const x of [-4.5, 4.5]) {
-    builder.box([x, 4.3, -37.8], [1.2, 2.4, 0.04], { color: PALETTE.berkeleyBlue, collide: false })
-    builder.box([x, 3.15, -37.77], [1.2, 0.12, 0.02], { color: PALETTE.berkeleyGold, kind: 'glow' })
+    builder.box([x, 4.3, -37.8], [1.2, 2.4, 0.04], { color: builder.palette.berkeleyBlue, collide: false })
+    builder.box([x, 3.15, -37.77], [1.2, 0.12, 0.02], { color: builder.palette.berkeleyGold, kind: 'glow' })
   }
   plant(builder, [8.1, 0, -36.8])
   plant(builder, [-8.1, 0, -25.2])
@@ -151,90 +150,90 @@ function furnishHobbies(builder: WorldBuilder): void {
   const wall = HOBBY_PLACES.climbingWall
   const wallWidth = wall.right - wall.left
   const wallCenter = (wall.left + wall.right) / 2
-  builder.box([wallCenter, (wall.bottom + wall.top) / 2, wall.face - 0.15], [wallWidth, wall.top - wall.bottom, 0.3], { color: '#5a6b7c' })
+  builder.box([wallCenter, (wall.bottom + wall.top) / 2, wall.face - 0.15], [wallWidth, wall.top - wall.bottom, 0.3], { color: builder.palette.climbingWall })
   for (let row = 0; row < 8; row++) {
     for (let column = 0; column < 8; column++) {
       if ((row + column) % 2 === 0) {
         builder.box(
           [wall.left + (column + 0.5) * (wallWidth / 8), wall.bottom + (row + 0.5) * ((wall.top - wall.bottom) / 8), wall.face + 0.005],
           [wallWidth / 8 - 0.05, (wall.top - wall.bottom) / 8 - 0.05, 0.01],
-          { color: '#677a8c', collide: false },
+          { color: builder.palette.climbingWallAlt, collide: false },
         )
       }
     }
   }
-  builder.box([wallCenter, wall.top + 0.1, wall.face - 0.1], [wallWidth + 0.2, 0.2, 0.4], { color: PALETTE.trim })
+  builder.box([wallCenter, wall.top + 0.1, wall.face - 0.1], [wallWidth + 0.2, 0.2, 0.4], { color: builder.palette.trim })
   builder.box([wallCenter, wall.top + 0.02, wall.face + 0.11], [wallWidth, 0.05, 0.03], { color: accent, kind: 'glow' })
   const mat = HOBBY_PLACES.crashMat
-  builder.box([wallCenter, mat.top / 2, (mat.minZ + mat.maxZ) / 2], [wallWidth, mat.top, mat.maxZ - mat.minZ], { color: PALETTE.mat })
-  builder.box([wallCenter, mat.top + 0.005, (mat.minZ + mat.maxZ) / 2], [wallWidth - 0.1, 0.01, mat.maxZ - mat.minZ - 0.1], { color: '#3c84cc', collide: false })
+  builder.box([wallCenter, mat.top / 2, (mat.minZ + mat.maxZ) / 2], [wallWidth, mat.top, mat.maxZ - mat.minZ], { color: builder.palette.mat })
+  builder.box([wallCenter, mat.top + 0.005, (mat.minZ + mat.maxZ) / 2], [wallWidth - 0.1, 0.01, mat.maxZ - mat.minZ - 0.1], { color: builder.palette.crashMat, collide: false })
 
   // Basketball: a half court with a backboard (the rim and net are in Basketball.tsx).
   const [boardX, boardY, boardZ] = HOBBY_PLACES.hoop.board
-  builder.box([boardX, boardY, boardZ], [1.8, 1.05, 0.06], { color: PALETTE.white })
-  builder.box([boardX, boardY - 0.15, boardZ + 0.035], [0.6, 0.45, 0.01], { color: PALETTE.trim, collide: false })
-  builder.box([boardX, boardY - 0.15, boardZ + 0.04], [0.52, 0.37, 0.01], { color: PALETTE.white, collide: false })
-  builder.box([boardX, boardY + 0.6, boardZ - 0.2], [0.2, 0.2, 0.5], { color: PALETTE.trim, collide: false })
+  builder.box([boardX, boardY, boardZ], [1.8, 1.05, 0.06], { color: builder.palette.white })
+  builder.box([boardX, boardY - 0.15, boardZ + 0.035], [0.6, 0.45, 0.01], { color: builder.palette.trim, collide: false })
+  builder.box([boardX, boardY - 0.15, boardZ + 0.04], [0.52, 0.37, 0.01], { color: builder.palette.white, collide: false })
+  builder.box([boardX, boardY + 0.6, boardZ - 0.2], [0.2, 0.2, 0.5], { color: builder.palette.trim, collide: false })
   const [rimX, , rimZ] = HOBBY_PLACES.hoop.rim
-  const courtLine = { color: '#f0f4f7', collide: false } as const
+  const courtLine = { color: builder.palette.courtLine, collide: false } as const
   builder.box([rimX, 0.012, HOBBY_PLACES.freeThrowZ], [3.6, 0.01, 0.06], courtLine)
   builder.box([rimX - 1.8, 0.012, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [0.06, 0.01, boardZ - HOBBY_PLACES.freeThrowZ], courtLine)
   builder.box([rimX + 1.8, 0.012, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [0.06, 0.01, boardZ - HOBBY_PLACES.freeThrowZ], courtLine)
-  builder.box([rimX, 0.008, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [3.5, 0.008, boardZ - HOBBY_PLACES.freeThrowZ - 0.1], { color: PALETTE.courtKey, collide: false })
+  builder.box([rimX, 0.008, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [3.5, 0.008, boardZ - HOBBY_PLACES.freeThrowZ - 0.1], { color: builder.palette.courtKey, collide: false })
   for (let segment = 0; segment < 24; segment++) {
     const angle = Math.PI + (segment / 23) * Math.PI
     builder.box([rimX + Math.cos(angle) * 6.0, 0.012, rimZ - Math.sin(angle) * 6.0], [0.6, 0.01, 0.06], { ...courtLine, yaw: -angle + Math.PI / 2 })
   }
-  crate(builder, HOBBY_PLACES.ballRack.position, HOBBY_PLACES.ballRack.size, { color: PALETTE.trim })
+  crate(builder, HOBBY_PLACES.ballRack.position, HOBBY_PLACES.ballRack.size, { color: builder.palette.trim })
 
   // Lifting corner: a dumbbell rack and a bench.
   const rack = HOBBY_PLACES.dumbbellRack
-  builder.box([rack.position[0], rack.size[1] / 2, rack.position[2]], [rack.size[0], rack.size[1], rack.size[2]], { color: PALETTE.trim, yaw: rack.yaw })
+  builder.box([rack.position[0], rack.size[1] / 2, rack.position[2]], [rack.size[0], rack.size[1], rack.size[2]], { color: builder.palette.trim, yaw: rack.yaw })
   for (const offset of [-0.7, -0.35, 0.35, 0.7]) {
-    builder.cylinder([rack.position[0] - 0.1, rack.size[1], rack.position[2] + offset], 0.1, 0.12, { color: PALETTE.rubber, segments: 8 })
+    builder.cylinder([rack.position[0] - 0.1, rack.size[1], rack.position[2] + offset], 0.1, 0.12, { color: builder.palette.rubber, segments: 8 })
   }
   const bench = HOBBY_PLACES.bench
-  builder.box([bench.position[0], bench.size[1] / 2, bench.position[2]], bench.size, { color: PALETTE.rubber })
+  builder.box([bench.position[0], bench.size[1] / 2, bench.position[2]], bench.size, { color: builder.palette.rubber })
   builder.box([bench.position[0], bench.size[1] + 0.04, bench.position[2]], [bench.size[0] + 0.05, 0.08, bench.size[2] + 0.05], { color: '#2f3a46', collide: false })
 
   // The shoes' bench by the entrance, and the language notebook's desk.
   const shoesBench = HOBBY_PLACES.shoesBench
-  builder.box([shoesBench.position[0], shoesBench.size[1] / 2, shoesBench.position[2]], shoesBench.size, { color: PALETTE.wood })
+  builder.box([shoesBench.position[0], shoesBench.size[1] / 2, shoesBench.position[2]], shoesBench.size, { color: builder.palette.wood })
   const notebookDesk = HOBBY_PLACES.notebookDesk
-  desk(builder, notebookDesk.position, [notebookDesk.size[0], notebookDesk.size[1], notebookDesk.size[2]], { yaw: notebookDesk.yaw, color: PALETTE.wood })
+  desk(builder, notebookDesk.position, [notebookDesk.size[0], notebookDesk.size[1], notebookDesk.size[2]], { yaw: notebookDesk.yaw, color: builder.palette.wood })
   const [nx, , nz] = notebookDesk.position
-  builder.cylinder([nx - 0.25, 0.78, nz + 0.65], 0.1, 0.04, { color: PALETTE.trim, segments: 8 })
-  builder.box([nx - 0.25, 1.05, nz + 0.65], [0.04, 0.5, 0.04], { color: PALETTE.trim, collide: false })
-  builder.box([nx - 0.1, 1.3, nz + 0.65], [0.3, 0.06, 0.2], { color: PALETTE.glowGold, kind: 'glow' })
+  builder.cylinder([nx - 0.25, 0.78, nz + 0.65], 0.1, 0.04, { color: builder.palette.trim, segments: 8 })
+  builder.box([nx - 0.25, 1.05, nz + 0.65], [0.04, 0.5, 0.04], { color: builder.palette.trim, collide: false })
+  builder.box([nx - 0.1, 1.3, nz + 0.65], [0.3, 0.06, 0.2], { color: builder.palette.glowGold, kind: 'glow' })
 
   // Plaque stands for each station (the plaque faces are in StationPlaque.tsx).
   for (const plaque of Object.values(HOBBY_PLACES.plaques)) {
     const [px, , pz] = plaque.position
-    builder.box([px, 0.55, pz], [0.12, 1.1, 0.12], { color: PALETTE.trim, yaw: plaque.yaw })
-    builder.box([px, 0.02, pz], [0.5, 0.04, 0.5], { color: PALETTE.trimDark, collide: false, yaw: plaque.yaw })
+    builder.box([px, 0.55, pz], [0.12, 1.1, 0.12], { color: builder.palette.trim, yaw: plaque.yaw })
+    builder.box([px, 0.02, pz], [0.5, 0.04, 0.5], { color: builder.palette.trimDark, collide: false, yaw: plaque.yaw })
   }
   const [sx, sy, sz] = HOBBY_PLACES.introSign.position
   const [sw, sh] = HOBBY_PLACES.introSign.size
-  builder.box([sx, sy, sz + 0.035], [sw + 0.3, sh + 0.3, 0.05], { color: PALETTE.trimDark, collide: false })
+  builder.box([sx, sy, sz + 0.035], [sw + 0.3, sh + 0.3, 0.05], { color: builder.palette.trimDark, collide: false })
 }
 
 function furnishAbout(builder: WorldBuilder): void {
   const accent = WINGS.about.color
   // A rug and the desk with its chair.
   builder.box([0, 0.008, -34.5], [7, 0.016, 5], { color: '#c9b6a2', collide: false })
-  desk(builder, ABOUT_PLACES.desk.position, [3, 0.78, 1.2], { color: PALETTE.wood })
-  builder.box([0.75, 0.84, -36.45], [0.25, 0.1, 0.2], { color: PALETTE.trim, collide: false })
-  builder.box([0, 0.5, -37.3], [0.6, 0.1, 0.6], { color: PALETTE.rubber, collide: false })
-  builder.box([0, 0.95, -37.58], [0.6, 0.8, 0.1], { color: PALETTE.rubber, collide: false })
-  builder.cylinder([0, 0, -37.3], 0.05, 0.45, { color: PALETTE.metal, segments: 6 })
+  desk(builder, ABOUT_PLACES.desk.position, [3, 0.78, 1.2], { color: builder.palette.wood })
+  builder.box([0.75, 0.84, -36.45], [0.25, 0.1, 0.2], { color: builder.palette.trim, collide: false })
+  builder.box([0, 0.5, -37.3], [0.6, 0.1, 0.6], { color: builder.palette.rubber, collide: false })
+  builder.box([0, 0.95, -37.58], [0.6, 0.8, 0.1], { color: builder.palette.rubber, collide: false })
+  builder.cylinder([0, 0, -37.3], 0.05, 0.45, { color: builder.palette.metal, segments: 6 })
   builder.collider([0, 0.5, -37.35], [0.7, 1, 0.7])
   const [fx, fy, fz] = ABOUT_PLACES.photo.position
   const [fw, fh] = ABOUT_PLACES.photo.size
-  builder.box([fx, fy, fz - 0.05], [fw + 0.24, fh + 0.24, 0.08], { color: PALETTE.wood, collide: false })
+  builder.box([fx, fy, fz - 0.05], [fw + 0.24, fh + 0.24, 0.08], { color: builder.palette.wood, collide: false })
 
   // Bookshelf with books, a side table beside it, and a couch.
   const bookshelf = ABOUT_PLACES.bookshelf
-  crate(builder, bookshelf.position, bookshelf.size, { color: PALETTE.wood })
+  crate(builder, bookshelf.position, bookshelf.size, { color: builder.palette.wood })
   const bookColors = ['#c0392b', '#2e86c1', '#f1c40f', '#27ae60', '#8e44ad', '#e67e22', '#16a085', '#d35400']
   for (let row = 0; row < 3; row++) {
     let x = bookshelf.position[0] - bookshelf.size[0] / 2 + 0.15
@@ -248,7 +247,7 @@ function furnishAbout(builder: WorldBuilder): void {
       x += width + 0.02
     }
   }
-  crate(builder, ABOUT_PLACES.sideTable.position, ABOUT_PLACES.sideTable.size, { color: PALETTE.panelDark })
+  crate(builder, ABOUT_PLACES.sideTable.position, ABOUT_PLACES.sideTable.size, { color: builder.palette.panelDark })
   const couch = ABOUT_PLACES.couch
   const [cx, , cz] = couch.position
   builder.box([cx, 0.22, cz], [couch.size[0], 0.44, couch.size[2]], { color: '#5d6d7e' })
@@ -259,27 +258,27 @@ function furnishAbout(builder: WorldBuilder): void {
 
   // The faith corner: a warmly lit alcove with a bench (the verse and note are in FaithCorner.tsx).
   const faith = ABOUT_PLACES.faith
-  builder.box([faith.alcove.minX + 0.05, 2.45, (faith.alcove.minZ + faith.alcove.maxZ) / 2], [0.06, 0.05, faith.alcove.maxZ - faith.alcove.minZ], { color: PALETTE.glowGold, kind: 'glow' })
+  builder.box([faith.alcove.minX + 0.05, 2.45, (faith.alcove.minZ + faith.alcove.maxZ) / 2], [0.06, 0.05, faith.alcove.maxZ - faith.alcove.minZ], { color: builder.palette.glowGold, kind: 'glow' })
   builder.box([(faith.alcove.minX + faith.alcove.maxX) / 2, 0.01, (faith.alcove.minZ + faith.alcove.maxZ) / 2], [faith.alcove.maxX - faith.alcove.minX, 0.02, faith.alcove.maxZ - faith.alcove.minZ], { color: '#e8d9b5', collide: false })
   const [vx, vy, vz] = faith.verse.position
   const [vw, vh] = faith.verse.size
-  builder.box([vx - 0.04, vy, vz], [0.06, vh + 0.24, vw + 0.24], { color: PALETTE.wood, collide: false })
+  builder.box([vx - 0.04, vy, vz], [0.06, vh + 0.24, vw + 0.24], { color: builder.palette.wood, collide: false })
   const [lx, , lz] = faith.lectern.position
-  builder.box([lx, 0.55, lz], [0.4, 1.1, 0.4], { color: PALETTE.wood, yaw: faith.lectern.yaw })
-  builder.box([faith.bench.position[0], faith.bench.size[1] / 2, faith.bench.position[2]], faith.bench.size, { color: PALETTE.wood })
+  builder.box([lx, 0.55, lz], [0.4, 1.1, 0.4], { color: builder.palette.wood, yaw: faith.lectern.yaw })
+  builder.box([faith.bench.position[0], faith.bench.size[1] / 2, faith.bench.position[2]], faith.bench.size, { color: builder.palette.wood })
 
   // Printer cabinet, coffee counter, the pneumatic mail tube, and the two link terminals' stands.
   const printer = ABOUT_PLACES.printer
-  crate(builder, printer.position, printer.size, { yaw: printer.yaw, color: PALETTE.panelDark })
+  crate(builder, printer.position, printer.size, { yaw: printer.yaw, color: builder.palette.panelDark })
   const coffee = ABOUT_PLACES.coffee
-  crate(builder, coffee.position, [coffee.size[0], coffee.size[1], coffee.size[2]], { yaw: coffee.yaw, color: PALETTE.panel })
+  crate(builder, coffee.position, [coffee.size[0], coffee.size[1], coffee.size[2]], { yaw: coffee.yaw, color: builder.palette.panel })
   const [tx, , tz] = ABOUT_PLACES.tube.position
-  builder.cylinder([tx, 0, tz], ABOUT_PLACES.tube.radius, 6, { color: PALETTE.glass, kind: 'glass', segments: 12, collide: true })
-  builder.cylinder([tx, 0, tz], ABOUT_PLACES.tube.radius + 0.06, 0.25, { color: PALETTE.metal, segments: 12 })
+  builder.cylinder([tx, 0, tz], ABOUT_PLACES.tube.radius, 6, { color: builder.palette.glass, kind: 'glass', segments: 12, collide: true })
+  builder.cylinder([tx, 0, tz], ABOUT_PLACES.tube.radius + 0.06, 0.25, { color: builder.palette.metal, segments: 12 })
   builder.cylinder([tx, 1.45, tz], ABOUT_PLACES.tube.radius + 0.07, 0.08, { color: accent, kind: 'glow', segments: 12 })
   for (const terminal of [ABOUT_PLACES.linkedin, ABOUT_PLACES.github]) {
     const [x, , z] = terminal.position
-    builder.cylinder([x, 0, z], 0.32, 0.95, { color: PALETTE.trim, segments: 8, collide: true })
+    builder.cylinder([x, 0, z], 0.32, 0.95, { color: builder.palette.trim, segments: 8, collide: true })
     builder.cylinder([x, 0.95, z], 0.34, 0.04, { color: accent, kind: 'glow', segments: 8 })
   }
   plant(builder, [-9.2, 0, -25.2], 1.1)

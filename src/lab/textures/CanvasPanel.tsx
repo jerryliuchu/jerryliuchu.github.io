@@ -1,6 +1,7 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DoubleSide, MeshBasicMaterial, MeshLambertMaterial } from 'three'
+import { useGameStore } from '../../state/gameStore'
 import type { Vec3Tuple } from '../layout'
 import { createTextureCanvas, loadImage } from './canvas'
 
@@ -45,6 +46,7 @@ export function CanvasPanel({
   }, [surface, lit, doubleSided])
   const loadedImages = useLoadedImages(images)
   const gl = useThree((state) => state.gl)
+  const theme = useGameStore((state) => state.theme)
 
   useEffect(() => {
     draw(surface.context, width, height, loadedImages)
@@ -53,7 +55,7 @@ export function CanvasPanel({
     gl.initTexture(surface.texture)
     // `draw` is expected to change identity every render; `version` and the images say when the picture changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surface, version, loadedImages, width, height, gl])
+  }, [surface, version, loadedImages, width, height, gl, theme])
 
   useEffect(
     () => () => {

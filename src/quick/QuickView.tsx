@@ -78,6 +78,10 @@ function Header({ mode }: { mode: QuickViewMode }) {
         <a className="lab-button" href={PROFILE.github} target="_blank" rel="noopener">
           GitHub
         </a>
+        {/* Wired by src/theme/themeToggle.ts; hidden without JavaScript, where the page stays light. */}
+        <button type="button" className="lab-button qv-theme-toggle" data-theme-toggle aria-pressed="false">
+          <span aria-hidden="true">☾</span> Dark mode
+        </button>
       </nav>
       <nav aria-label="Sections" className="mt-8 flex flex-wrap gap-x-5 gap-y-2 font-mono text-sm">
         {SECTIONS.map((section, index) => (
@@ -162,7 +166,7 @@ function Carousel({ label, children, count }: { label: string; children: ReactNo
 
 function Monogram({ name, className }: { name: string; className: string }) {
   return (
-    <span aria-hidden="true" className={`grid place-items-center rounded-xl bg-lab-ink font-bold text-white ${className}`}>
+    <span aria-hidden="true" className={`grid place-items-center rounded-xl bg-lab-primary font-bold text-lab-on-primary ${className}`}>
       {name.trim().charAt(0).toUpperCase()}
     </span>
   )

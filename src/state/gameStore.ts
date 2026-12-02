@@ -10,6 +10,7 @@ import {
   type WingId,
   type ZoneId,
 } from './ids'
+import { applyTheme, readTheme, saveTheme, type Theme } from '../theme/theme'
 import { isNumberRecord, isStringArray, readStored, removeStored, writeStored } from './persistence'
 
 /**
@@ -100,6 +101,8 @@ interface GameState {
   lap: LapRun | null
   pointerLocked: boolean
   isTouch: boolean
+  /** Light or dark, shared with the Quick view through src/theme/theme.ts (not part of `settings`). */
+  theme: Theme
 
   enter(): void
   openOverlay(overlay: Overlay): void
@@ -124,6 +127,8 @@ interface GameState {
   setLap(lap: LapRun | null): void
   setPointerLocked(locked: boolean): void
   setIsTouch(isTouch: boolean): void
+  /** `remember: false` follows a change made in another tab, which already stored it. */
+  setTheme(theme: Theme, options?: { remember?: boolean }): void
   resetProgress(): void
 }
 
@@ -182,6 +187,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
   lap: null,
   pointerLocked: false,
   isTouch: false,
+  theme: readTheme(),
 
   enter: () => set({ phase: 'playing' }),
   // A panel always replaces the map, so the two are never open together.
@@ -251,6 +257,14 @@ export const useGameStore = create<GameState>()((set, get) => ({
   setLap: (lap) => set({ lap }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
   setIsTouch: (isTouch) => set({ isTouch }),
+  setTheme: (theme, { remember = true } = {}) => {
+    if (remember) {
+      saveTheme(theme)
+    } else {
+      applyTheme(theme)
+    }
+    set({ theme })
+  },
   resetProgress: () => {
     set({ collected: [], bests: {} })
     removeStored(COLLECTED_KEY)
