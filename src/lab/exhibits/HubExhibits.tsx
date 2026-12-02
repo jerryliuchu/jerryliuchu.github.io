@@ -5,7 +5,7 @@ import { PROFILE } from '../../content'
 import { useGameStore } from '../../state/gameStore'
 import { DATA_CORE_IDS, WING_IDS, WING_NAMES, WING_SUBTITLES } from '../../state/ids'
 import { sound } from '../audio/sound'
-import { openPanel } from '../input/pointerLock'
+import { openMap, openPanel } from '../input/pointerLock'
 import { CORRIDOR, DEG, HUB, LOBBY_FRAME, polar, toWorld, VAULT, WINGS } from '../layout'
 import { FACE_LEFT, FACE_RIGHT, LOBBY_PLACES } from '../placements'
 import { CanvasPanel } from '../textures/CanvasPanel'
@@ -133,7 +133,7 @@ function HoloMap() {
         label="Open the lab map"
         onUse={() => {
           sound.play('beep')
-          openPanel({ kind: 'map' })
+          openMap()
         }}
       />
     </>

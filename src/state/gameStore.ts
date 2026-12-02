@@ -34,7 +34,6 @@ export type InfoTopic =
 
 export type Overlay =
   | { kind: 'pause' }
-  | { kind: 'map' }
   | { kind: 'slides'; deck: DeckId }
   | { kind: 'info'; topic: InfoTopic }
   | { kind: 'notebook' }
@@ -83,6 +82,8 @@ export interface RecordResult {
 interface GameState {
   phase: 'start' | 'playing'
   overlay: Overlay | null
+  /** The full map (Tab). Unlike an overlay it doesn't stop the game: the player keeps walking while it's open. */
+  mapOpen: boolean
   activity: Activity
   holdingBall: boolean
   shoesOn: boolean
@@ -103,6 +104,7 @@ interface GameState {
   enter(): void
   openOverlay(overlay: Overlay): void
   closeOverlay(): void
+  setMapOpen(open: boolean): void
   setTarget(target: Target | null): void
   setZone(zone: ZoneId): void
   showSlide(deck: DeckId, index: number, deckSize: number): void
@@ -163,6 +165,7 @@ let nextToastId = 1
 export const useGameStore = create<GameState>()((set, get) => ({
   phase: 'start',
   overlay: null,
+  mapOpen: false,
   activity: null,
   holdingBall: false,
   shoesOn: false,
@@ -181,8 +184,10 @@ export const useGameStore = create<GameState>()((set, get) => ({
   isTouch: false,
 
   enter: () => set({ phase: 'playing' }),
-  openOverlay: (overlay) => set({ overlay }),
+  // A panel always replaces the map, so the two are never open together.
+  openOverlay: (overlay) => set({ overlay, mapOpen: false }),
   closeOverlay: () => set({ overlay: null }),
+  setMapOpen: (mapOpen) => set({ mapOpen }),
   setTarget: (target) => {
     const current = get().target
     if (current?.id === target?.id && current?.label === target?.label) {

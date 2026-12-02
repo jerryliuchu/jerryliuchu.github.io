@@ -16,6 +16,7 @@ export interface LabState {
   drawCalls: number
   triangles: number
   overlay: string | null
+  mapOpen: boolean
   activity: string | null
 }
 
@@ -32,6 +33,7 @@ declare global {
       activateTarget(): boolean
       collect(id: string): void
       openPanel(overlay: unknown): void
+      openMap(): void
     }
   }
 }

@@ -35,6 +35,33 @@ export function openPanel(overlay: Overlay): void {
   releaseLook()
 }
 
+/**
+ * Opens the full map over the game. The cursor is freed so it can click rooms and tour stops, but the player keeps
+ * walking. The map is marked open before the lock is released, so losing the lock doesn't pause the game.
+ */
+export function openMap(): void {
+  const state = useGameStore.getState()
+  if (state.phase !== 'playing' || state.overlay !== null || state.activity !== null || state.mapOpen) {
+    console.info('lab.map.openSkipped', { phase: state.phase, overlay: state.overlay?.kind ?? null, activity: state.activity?.kind ?? null, mapOpen: state.mapOpen })
+    return
+  }
+  state.setMapOpen(true)
+  releaseLook()
+  console.info('lab.map.opened')
+}
+
+/**
+ * Closes the map. From a key press or click, mouse look resumes straight away; Esc can't grant pointer lock (browsers
+ * don't count it as a gesture), so it closes without trying and "Click to look around" shows instead.
+ */
+export function closeMap({ resumeLook }: { resumeLook: boolean }): void {
+  useGameStore.getState().setMapOpen(false)
+  if (resumeLook) {
+    requestLook()
+  }
+  console.info('lab.map.closed', { resumeLook })
+}
+
 /** Closes the open panel and, when called from a click, returns straight to mouse look. */
 export function closePanelAndResume(): void {
   useGameStore.getState().closeOverlay()

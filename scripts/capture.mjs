@@ -87,7 +87,6 @@ if (scenario === 'panels') {
     ['welcome', { kind: 'info', topic: 'welcome' }],
     ['slides-work', { kind: 'slides', deck: 'work' }],
     ['slides-projects', { kind: 'slides', deck: 'projects' }],
-    ['map', { kind: 'map' }],
     ['pause', { kind: 'pause' }],
     ['notebook', { kind: 'notebook' }],
     ['about', { kind: 'info', topic: 'about' }],
@@ -95,6 +94,10 @@ if (scenario === 'panels') {
     ['station', { kind: 'info', topic: 'station:climbing' }],
   ]
   await page.evaluate(() => window.__lab?.goToView('atrium'))
+  await page.evaluate(() => window.__lab?.openMap())
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: join(outDir, 'panel-map.png') })
+  await page.keyboard.press('Escape')
   for (const [name, overlay] of panels) {
     await page.evaluate((value) => window.__lab?.openPanel(value), overlay)
     await page.waitForTimeout(500)

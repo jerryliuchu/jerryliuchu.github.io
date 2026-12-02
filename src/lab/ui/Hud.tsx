@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useGameStore } from '../../state/gameStore'
-import { DATA_CORE_IDS, zoneLabel } from '../../state/ids'
+import { DATA_CORE_IDS } from '../../state/ids'
 import { runtime } from '../runtime'
+import { Minimap } from './map/Minimap'
+import { useAnimationFrame } from './useAnimationFrame'
 
-/** The always-on overlay while playing: crosshair, the prompt for what is targeted, where you are, data cores found. */
+/** The always-on overlay while playing: the minimap, crosshair, the prompt for what is targeted, data cores found. */
 export function Hud() {
   const phase = useGameStore((state) => state.phase)
   if (phase !== 'playing') {
@@ -12,7 +14,7 @@ export function Hud() {
   return (
     <>
       <Fade />
-      <ZoneLabel />
+      <Minimap />
       <Crosshair />
       <Prompt />
       <CoreCounter />
@@ -26,7 +28,8 @@ function Crosshair() {
   const isTouch = useGameStore((state) => state.isTouch)
   const hasTarget = useGameStore((state) => state.target !== null)
   const overlay = useGameStore((state) => state.overlay)
-  if (isTouch || overlay !== null) {
+  const mapOpen = useGameStore((state) => state.mapOpen)
+  if (isTouch || overlay !== null || mapOpen) {
     return null
   }
   return (
@@ -43,7 +46,8 @@ function Prompt() {
   const target = useGameStore((state) => state.target)
   const isTouch = useGameStore((state) => state.isTouch)
   const overlay = useGameStore((state) => state.overlay)
-  if (target === null || overlay !== null) {
+  const mapOpen = useGameStore((state) => state.mapOpen)
+  if (target === null || overlay !== null || mapOpen) {
     return null
   }
   return (
@@ -52,16 +56,6 @@ function Prompt() {
         {!isTouch ? <kbd className="rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-xs">E</kbd> : null}
         <span>{target.label}</span>
       </div>
-    </div>
-  )
-}
-
-function ZoneLabel() {
-  const zone = useGameStore((state) => state.zone)
-  return (
-    <div className="pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] left-4 z-10 sm:left-6" data-testid="zone-label">
-      <p className="lab-kicker text-white text-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">Underground Lab</p>
-      <p className="text-lg font-bold text-white text-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">{zoneLabel(zone)}</p>
     </div>
   )
 }
@@ -84,7 +78,8 @@ function ClickToLook() {
   const isTouch = useGameStore((state) => state.isTouch)
   const locked = useGameStore((state) => state.pointerLocked)
   const overlay = useGameStore((state) => state.overlay)
-  if (isTouch || locked || overlay !== null) {
+  const mapOpen = useGameStore((state) => state.mapOpen)
+  if (isTouch || locked || overlay !== null || mapOpen) {
     return null
   }
   return (
@@ -106,7 +101,11 @@ function Toasts() {
     return () => clearTimeout(timer)
   }, [toasts, dismiss])
   return (
-    <div className="pointer-events-none fixed top-20 left-1/2 z-20 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
+    <div
+      className="pointer-events-none fixed top-[max(12.5rem,calc(env(safe-area-inset-top)+12rem))] left-1/2 z-20 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 sm:top-20"
+      role="status"
+      aria-live="polite"
+    >
       {toasts.map((toast) => (
         <p
           key={toast.id}
@@ -124,17 +123,11 @@ function Toasts() {
 /** The black fade used when the map or the tour moves the player. Driven every frame from runtime.fade. */
 function Fade() {
   const element = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    let frame = 0
-    const update = () => {
-      if (element.current !== null) {
-        element.current.style.opacity = String(runtime.fade)
-        element.current.style.visibility = runtime.fade > 0 ? 'visible' : 'hidden'
-      }
-      frame = requestAnimationFrame(update)
+  useAnimationFrame(() => {
+    if (element.current !== null) {
+      element.current.style.opacity = String(runtime.fade)
+      element.current.style.visibility = runtime.fade > 0 ? 'visible' : 'hidden'
     }
-    frame = requestAnimationFrame(update)
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  })
   return <div ref={element} aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-lab-night" style={{ opacity: 0, visibility: 'hidden' }} />
 }

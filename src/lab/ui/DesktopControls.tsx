@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useGameStore } from '../../state/gameStore'
 import { input, releaseAll } from '../input/input'
-import { openPanel, requestLook } from '../input/pointerLock'
+import { closeMap, openMap, requestLook } from '../input/pointerLock'
 import { runtime } from '../runtime'
 import { activateCurrentTarget } from '../systems/interaction'
 
@@ -21,9 +21,9 @@ function pressUse(): void {
 }
 
 /**
- * Keyboard and mouse: WASD/arrows move, Shift sprints, Space jumps, E or a click uses, Tab opens the map, M mutes,
- * Q leaves an activity. Mouse look needs pointer lock, which a click on the lab grants; Esc gives it back and opens
- * the pause menu.
+ * Keyboard and mouse: WASD/arrows move, Shift sprints, Space jumps, E or a click uses, Tab opens and closes the map,
+ * M mutes, Q leaves an activity. Mouse look needs pointer lock, which a click on the lab grants; Esc gives it back and
+ * opens the pause menu. While the map is open the player still walks, but clicks belong to the map.
  */
 export function DesktopControls() {
   useEffect(() => {
@@ -34,16 +34,23 @@ export function DesktopControls() {
       }
       if (event.code === 'Tab') {
         event.preventDefault()
-        if (state.overlay?.kind === 'map') {
-          state.closeOverlay()
-        } else if (state.overlay === null) {
-          openPanel({ kind: 'map' })
+        if (event.repeat) {
+          return
+        }
+        if (state.mapOpen) {
+          closeMap({ resumeLook: true })
+        } else {
+          openMap()
         }
         return
       }
       if (event.code === 'KeyM' && !event.repeat) {
         state.updateSettings({ sound: !state.settings.sound })
         state.toast(state.settings.sound ? 'Sound off' : 'Sound on')
+        return
+      }
+      if (event.code === 'Escape' && state.mapOpen) {
+        closeMap({ resumeLook: false })
         return
       }
       if (event.code === 'Escape' && state.overlay !== null) {
@@ -65,7 +72,7 @@ export function DesktopControls() {
         return
       }
       if (event.code === 'KeyE') {
-        if (!event.repeat) {
+        if (!event.repeat && !state.mapOpen) {
           pressUse()
         }
         return
@@ -84,7 +91,7 @@ export function DesktopControls() {
     }
     const onMouseDown = (event: MouseEvent) => {
       const state = useGameStore.getState()
-      if (event.button !== 0 || state.phase !== 'playing' || state.overlay !== null || event.target !== runtime.canvas) {
+      if (event.button !== 0 || state.phase !== 'playing' || state.overlay !== null || state.mapOpen || event.target !== runtime.canvas) {
         return
       }
       if (document.pointerLockElement === runtime.canvas) {
@@ -108,6 +115,10 @@ export function DesktopControls() {
       const state = useGameStore.getState()
       const locked = document.pointerLockElement === runtime.canvas
       state.setPointerLocked(locked)
+      if (!locked && state.mapOpen) {
+        // The map freed the cursor on purpose: keep walking (held keys stay held) and don't pause.
+        return
+      }
       if (!locked) {
         releaseAll()
         if (state.phase === 'playing' && state.overlay === null) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { useGameStore } from '../../state/gameStore'
 import { input } from '../input/input'
 import { activityRuntime } from '../hobbies/activityRuntime'
@@ -7,21 +7,7 @@ import { greenZone, SET_SECONDS } from '../hobbies/curl'
 import { LAP_RINGS } from '../placements'
 import { runtime } from '../runtime'
 import { RECORD_NAMES, formatSeconds } from './records'
-
-/** Runs `update` every animation frame while mounted, for HUD numbers that change faster than React should render. */
-function useAnimationFrame(update: () => void): void {
-  const latest = useRef(update)
-  latest.current = update
-  useEffect(() => {
-    let frame = 0
-    const tick = () => {
-      latest.current()
-      frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [])
-}
+import { useAnimationFrame } from './useAnimationFrame'
 
 /** The heads-up displays for whatever game is running: a climb, a curl set, a shot, a parkour run, a lap. */
 export function ActivityHud() {

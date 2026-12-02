@@ -29,6 +29,7 @@ export function TouchControls() {
   const target = useGameStore((state) => state.target)
   const holdingBall = useGameStore((state) => state.holdingBall)
   const tourStop = useGameStore((state) => state.tourStop)
+  const mapOpen = useGameStore((state) => state.mapOpen)
   const [stick, setStick] = useState<Stick | null>(null)
   const look = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number; startedAt: number } | null>(null)
 
@@ -88,7 +89,8 @@ export function TouchControls() {
     if (current !== null && event.pointerId === current.pointerId) {
       look.current = null
       const moved = Math.hypot(event.clientX - current.startX, event.clientY - current.startY)
-      if (event.type === 'pointerup' && moved < TAP_PIXELS && performance.now() - current.startedAt < TAP_MS && activity === null) {
+      // With the map open, taps belong to the map; a tap that misses its buttons shouldn't use something behind it.
+      if (event.type === 'pointerup' && moved < TAP_PIXELS && performance.now() - current.startedAt < TAP_MS && activity === null && !mapOpen) {
         activateAtScreen((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1)
       }
     }
@@ -116,7 +118,7 @@ export function TouchControls() {
 
       {!blocked && activity === null ? (
         <div className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-end gap-3">
-          {target !== null || holdingBall ? (
+          {(target !== null || holdingBall) && !mapOpen ? (
             <button
               type="button"
               className="h-16 w-16 touch-none rounded-full bg-lab-cyan/90 text-sm font-bold text-lab-night shadow-xl active:scale-95"
@@ -157,7 +159,6 @@ export function TouchControls() {
               store.requestTravel({ kind: 'tour', stop: 0 })
             }} />
           ) : null}
-          <TopButton label="Map" testId="touch-map" onPress={() => openPanel({ kind: 'map' })} />
           <TopButton label="☰" testId="touch-menu" onPress={() => openPanel({ kind: 'pause' })} />
         </div>
       ) : null}

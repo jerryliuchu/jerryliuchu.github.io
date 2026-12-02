@@ -1,21 +1,22 @@
 import { useGameStore } from '../../state/gameStore'
 import { TOUR_STOPS } from '../systems/tour'
 import { InfoPanel } from './InfoPanel'
-import { MapPanel } from './MapPanel'
+import { LabMap } from './map/LabMap'
+import { travelTo } from './map/travel'
 import { Notebook } from './Notebook'
 import { PauseMenu } from './PauseMenu'
 import { SlidePanel } from './SlidePanel'
 
-/** Whichever panel is open, plus the tour bar while the guided tour runs. */
+/** Whichever panel is open, the full map (Tab), and the tour bar while the guided tour runs. */
 export function Overlays() {
   const overlay = useGameStore((state) => state.overlay)
   return (
     <>
       {overlay?.kind === 'pause' ? <PauseMenu /> : null}
-      {overlay?.kind === 'map' ? <MapPanel /> : null}
       {overlay?.kind === 'slides' ? <SlidePanel deck={overlay.deck} /> : null}
       {overlay?.kind === 'info' ? <InfoPanel topic={overlay.topic} /> : null}
       {overlay?.kind === 'notebook' ? <Notebook /> : null}
+      <LabMap />
       <TourBar />
     </>
   )
@@ -27,12 +28,14 @@ function TourBar() {
     return null
   }
   const go = (next: number | null) => {
+    if (next !== null) {
+      travelTo({ kind: 'tour', stop: next })
+      return
+    }
     const store = useGameStore.getState()
     store.closeOverlay()
-    store.setTourStop(next)
-    if (next !== null) {
-      store.requestTravel({ kind: 'tour', stop: next })
-    }
+    store.setTourStop(null)
+    console.info('lab.tour.ended', { at: stop })
   }
   const current = TOUR_STOPS[stop]
   const isLast = stop >= TOUR_STOPS.length - 1

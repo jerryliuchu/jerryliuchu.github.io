@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PROFILE } from '../../content'
 import { useGameStore, type Quality } from '../../state/gameStore'
 import { RECORD_IDS } from '../../state/ids'
-import { closePanelAndResume, openPanel } from '../input/pointerLock'
+import { closePanelAndResume, openMap } from '../input/pointerLock'
 import { Panel } from './Panel'
 import { formatRecord } from './records'
 
@@ -27,7 +27,14 @@ export function PauseMenu() {
         <button type="button" className="lab-button lab-button-primary" onClick={closePanelAndResume} data-testid="resume">
           {isTouch ? 'Back to the lab' : 'Resume (click to look)'}
         </button>
-        <button type="button" className="lab-button" onClick={() => openPanel({ kind: 'map' })}>
+        <button
+          type="button"
+          className="lab-button"
+          onClick={() => {
+            useGameStore.getState().closeOverlay()
+            openMap()
+          }}
+        >
           Map & tour
         </button>
         <a className="lab-button" href="/quick/">

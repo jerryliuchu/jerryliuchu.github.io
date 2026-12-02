@@ -122,7 +122,7 @@ export function GameLoop() {
     loop.current.targetTimer += delta
     if (loop.current.targetTimer >= TARGET_REFRESH_SECONDS) {
       loop.current.targetTimer = 0
-      if (overlayOpen || state.activity !== null || loop.current.travel !== null) {
+      if (overlayOpen || state.mapOpen || state.activity !== null || loop.current.travel !== null) {
         clearTarget()
       } else {
         const direction = camera.getWorldDirection(scratchDirection)

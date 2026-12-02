@@ -9,7 +9,8 @@ import { sound } from '../audio/sound'
 import { consumeAction, consumeExit, input } from '../input/input'
 import { openPanel } from '../input/pointerLock'
 import { toLocal, toWorld, WINGS, wingFrame } from '../layout'
-import { readPage, subscribeNotebook, notebookSnapshot } from '../notebook'
+import { currentPage, notebookSnapshot, PAGE_HEIGHT, PAGE_WIDTH, readNotebook, showsLegacyDrawing, subscribeNotebook, visibleActions } from '../notebook'
+import { drawActions, PAPER_COLOR } from '../notebookInk'
 import { HOBBY_PLACES } from '../placements'
 import { placePlayer, runtime } from '../runtime'
 import { drawWrapped, FONT } from '../textures/canvas'
@@ -529,15 +530,18 @@ function BasketballSystem() {
 
 // ── Languages ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The notebook on the desk shows the page left open in the notebook last saved (written in, or turned to). */
 function NotebookDesk() {
   const snapshot = useSyncExternalStore(subscribeNotebook, notebookSnapshot)
-  const page = useMemo(() => readPage(snapshot.language), [snapshot])
-  const drawing = page.drawing
+  const notebook = useMemo(() => snapshot.notebook ?? readNotebook(snapshot.language), [snapshot])
+  const page = currentPage(notebook)
+  const pageNumber = notebook.currentPage + 1
+  const drawing = showsLegacyDrawing(page) ? page.legacyDrawing : null
   const [x, y, z] = HOBBY_PLACES.notebook
   const { yaw } = HOBBY_PLACES.notebookDesk
   useEffect(() => {
-    console.info('lab.notebook.shown', { language: snapshot.language, hasDrawing: drawing !== null })
-  }, [snapshot.language, drawing])
+    console.info('lab.notebook.shown', { language: snapshot.language, page: pageNumber, strokes: visibleActions(page).length, hasLegacyDrawing: drawing !== null })
+  }, [snapshot.language, pageNumber, page, drawing])
   return (
     <>
       <group position={[x, y, z]} rotation-y={yaw}>
@@ -553,14 +557,32 @@ function NotebookDesk() {
           version={`${snapshot.version}`}
           images={drawing === null ? [] : [drawing]}
           draw={(context, width, height, images) => {
-            context.fillStyle = '#fbf7ee'
+            context.fillStyle = PAPER_COLOR
             context.fillRect(0, 0, width, height)
             context.fillStyle = 'rgba(0,0,0,0.12)'
             context.fillRect(width / 2 - 2, 0, 4, height)
-            const picture = drawing === null ? undefined : images.get(drawing)
-            if (picture !== undefined) {
-              context.drawImage(picture, width / 2 + 16, 30, width / 2 - 40, ((width / 2 - 40) * 560) / 900)
+            // The right-hand page: ink is replayed on its own layer so eraser strokes don't cut through the paper.
+            const pageWidth = width / 2 - 40
+            const pageHeight = (pageWidth * PAGE_HEIGHT) / PAGE_WIDTH
+            const inkLayer = document.createElement('canvas')
+            inkLayer.width = Math.ceil(pageWidth)
+            inkLayer.height = Math.ceil(pageHeight)
+            const ink = inkLayer.getContext('2d')
+            if (ink !== null) {
+              const picture = drawing === null ? undefined : images.get(drawing)
+              if (picture !== undefined) {
+                ink.drawImage(picture, 0, 0, pageWidth, pageHeight)
+              }
+              drawActions(ink, visibleActions(page), pageWidth / PAGE_WIDTH)
+              context.drawImage(inkLayer, width / 2 + 16, 30)
             }
+            // CanvasPanel reuses one context for every redraw, so text settings are set explicitly each time.
+            context.font = `400 20px ${FONT.mono}`
+            context.fillStyle = '#536273'
+            context.textAlign = 'right'
+            context.textBaseline = 'top'
+            context.fillText(`p. ${pageNumber}`, width - 28, 30 + pageHeight + 8)
+            context.textAlign = 'left'
             context.fillStyle = '#1b2a3a'
             context.font = `600 34px ${FONT.handwriting}`
             context.textBaseline = 'top'

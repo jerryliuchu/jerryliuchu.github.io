@@ -1,6 +1,7 @@
 import { useGameStore, type Overlay } from '../state/gameStore'
 import type { DataCoreId } from '../state/ids'
 import { ATRIUM_VIEWPOINT, polar, SPAWN, wingEntranceViewpoint, type Viewpoint } from './layout'
+import { openMap, openPanel } from './input/pointerLock'
 import { placePlayer, runtime } from './runtime'
 import { activateCurrentTarget, getCurrentTarget, interactableIds } from './systems/interaction'
 import { collectCore } from './systems/Challenges'
@@ -24,6 +25,7 @@ const VIEWS: Record<string, Viewpoint> = {
   hobbies: lookingAt(inWing('hobbies', [4, 0, -26.5]), inWing('hobbies', [-4, 2.5, -44])),
   basketball: lookingAt(inWing('hobbies', [8, 0, -39.5]), inWing('hobbies', [8, 3.05, -45.1])),
   climbing: lookingAt(inWing('hobbies', [-8.5, 0.3, -41.5]), inWing('hobbies', [-8.5, 3.5, -45.6])),
+  notebook: lookingAt(inWing('hobbies', [-11.5, 0, -30]), inWing('hobbies', [-13.15, 0.8, -30])),
   about: lookingAt(inWing('about', [4, 0, -27]), inWing('about', [-2, 2, -39])),
   faith: lookingAt(inWing('about', [-6.4, 0, -35.4]), inWing('about', [-9.7, 2.2, -37.4])),
   corridor: { ...wingEntranceViewpoint('work'), position: inWing('work', [0, 0, -15.5]) },
@@ -41,6 +43,7 @@ export interface LabTestHooks {
     fps: number
     pixelRatio: number
     overlay: string | null
+    mapOpen: boolean
     activity: string | null
   }
   teleport(viewpoint: Viewpoint): void
@@ -52,6 +55,7 @@ export interface LabTestHooks {
   activateTarget(): boolean
   collect(id: DataCoreId): void
   openPanel(overlay: Overlay | null): void
+  openMap(): void
 }
 
 declare global {
@@ -76,6 +80,7 @@ export function installTestHooks(): void {
         fps: qualityStats.fps,
         pixelRatio: qualityStats.pixelRatio,
         overlay: store.overlay?.kind ?? null,
+        mapOpen: store.mapOpen,
         activity: store.activity?.kind ?? null,
       }
     },
@@ -103,7 +108,9 @@ export function installTestHooks(): void {
     interactables: () => interactableIds(),
     activateTarget: () => activateCurrentTarget(),
     collect: (id) => collectCore(id),
-    openPanel: (overlay) => (overlay === null ? useGameStore.getState().closeOverlay() : useGameStore.getState().openOverlay(overlay)),
+    // Same path as the game's own buttons, which also hand the mouse back from pointer lock.
+    openPanel: (overlay) => (overlay === null ? useGameStore.getState().closeOverlay() : openPanel(overlay)),
+    openMap: () => openMap(),
   }
   console.info('lab.testHooks.installed')
 }

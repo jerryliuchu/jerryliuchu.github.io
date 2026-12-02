@@ -34,6 +34,24 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('welcome-panel')).toBeVisible()
   })
 
+  test('tapping the minimap opens the map, the joystick still walks, and the tour starts from it', async ({ page }) => {
+    await enterLab(page)
+    await page.getByTestId('minimap').click()
+    await expect(page.getByTestId('lab-map')).toBeVisible()
+    const start = await labState(page)
+    const viewport = page.viewportSize()!
+    const layer = page.getByTestId('touch-layer')
+    const x = viewport.width * 0.2
+    const y = viewport.height * 0.85
+    await layer.dispatchEvent('pointerdown', { pointerId: 8, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, bubbles: true })
+    await layer.dispatchEvent('pointermove', { pointerId: 8, pointerType: 'touch', clientX: x, clientY: y - 50, isPrimary: true, bubbles: true })
+    await expect.poll(async () => start.position.z - (await labState(page)).position.z, { timeout: 5_000 }).toBeGreaterThan(1)
+    await layer.dispatchEvent('pointerup', { pointerId: 8, pointerType: 'touch', clientX: x, clientY: y - 50, isPrimary: true, bubbles: true })
+    await page.getByTestId('map-start-tour').click()
+    await expect(page.getByTestId('lab-map')).toBeHidden()
+    await expect(page.getByTestId('tour-bar')).toBeVisible()
+  })
+
   test('the Tour button starts the guided tour', async ({ page }) => {
     await enterLab(page)
     await page.getByTestId('touch-tour').click()

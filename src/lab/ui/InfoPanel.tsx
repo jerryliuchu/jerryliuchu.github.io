@@ -4,7 +4,7 @@ import type { HobbyStationId } from '../../content/schema'
 import { Text } from '../../quick/QuickView'
 import { useGameStore, type InfoTopic } from '../../state/gameStore'
 import { DATA_CORE_IDS, type RecordId } from '../../state/ids'
-import { openPanel } from '../input/pointerLock'
+import { openMap, openPanel } from '../input/pointerLock'
 import { Panel } from './Panel'
 import { formatRecord, STATION_RECORDS } from './records'
 
@@ -72,8 +72,8 @@ function WelcomePanel() {
       <h3 className="lab-kicker mt-5">Controls</h3>
       <ul className="mt-2 grid gap-1.5 font-mono text-sm sm:grid-cols-2">
         {(isTouch
-          ? ['Left thumb: move (push far to sprint)', 'Right thumb: look', 'Jump and Use buttons', 'Tap a screen or object to use it', 'Map: fast travel', 'Tour: the quick way round']
-          : ['WASD or arrows: move', 'Shift: sprint', 'Space: jump', 'E or click: use', 'Tab: map', 'Esc: menu', 'M: mute', 'Q: leave a game']
+          ? ['Left thumb: move (push far to sprint)', 'Right thumb: look', 'Jump and Use buttons', 'Tap a screen or object to use it', 'Tap the minimap: map and fast travel', 'Tour: the quick way round']
+          : ['WASD or arrows: move', 'Shift: sprint', 'Space: jump', 'E or click: use', 'Tab: map (keep walking)', 'Esc: menu', 'M: mute', 'Q: leave a game']
         ).map((line) => (
           <li key={line}>{line}</li>
         ))}
@@ -82,7 +82,14 @@ function WelcomePanel() {
         <button type="button" className="lab-button lab-button-primary" onClick={startTour} data-testid="start-tour">
           Start the tour
         </button>
-        <button type="button" className="lab-button" onClick={() => openPanel({ kind: 'map' })}>
+        <button
+          type="button"
+          className="lab-button"
+          onClick={() => {
+            useGameStore.getState().closeOverlay()
+            openMap()
+          }}
+        >
           Open the map
         </button>
         <a className="lab-button" href="/quick/">

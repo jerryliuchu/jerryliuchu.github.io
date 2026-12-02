@@ -35,7 +35,7 @@ test('walks with W and jumps with Space', async ({ page }) => {
 test('travels by map, and pages through the work slides from the screen', async ({ page }) => {
   await enterLab(page)
   await page.keyboard.press('Tab')
-  await expect(page.getByTestId('map-panel')).toBeVisible()
+  await expect(page.getByTestId('lab-map')).toBeVisible()
   await page.getByRole('button', { name: 'Go to Operations Hall' }).click()
   await expect.poll(async () => (await labState(page)).zone, { timeout: 5_000 }).toBe('wing:work')
 
