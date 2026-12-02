@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Jerry Chu · Underground Lab</title>
+    <meta
+      name="description"
+      content="Jerry Chu, Software Engineer & Data Scientist at UC Berkeley. Walk through a 3D underground lab of work, projects, education and hobbies, or open the quick view."
+    />
+    <link rel="canonical" href="https://jerryliuchu.github.io/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://jerryliuchu.github.io/" />
+    <meta property="og:title" content="Jerry Chu · Underground Lab" />
+    <meta
+      property="og:description"
+      content="A first-person 3D lab of my work, projects and hobbies. Walk, jump, and play, or skim the quick view."
+    />
+    <meta property="og:image" content="https://jerryliuchu.github.io/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#eef3f7" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // .js hides the text version (#fallback) while the 3D lab boots. If the boot script never runs (a very old
+      // browser, or it failed to download), the text version comes back after 10 seconds.
+      if ('noModule' in HTMLScriptElement.prototype) {
+        document.documentElement.classList.add('js')
+        setTimeout(function () {
+          if (!window.__labBooted) document.documentElement.classList.add('show-fallback')
+        }, 10000)
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="fallback"><!--quick-view:fallback--></div>
+    <script type="module" src="/src/boot/main.tsx"></script>
+  </body>
+</html>

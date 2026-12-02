@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+@import '@fontsource/space-grotesk/400.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+/* The lab's design tokens, shared by the 3D lab's overlays, the Quick view and the fallback. */
+@theme {
+  --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --color-lab-bg: #eef3f7;
+  --color-lab-panel: #ffffff;
+  --color-lab-ink: #0e1a26;
+  --color-lab-muted: #536273;
+  --color-lab-line: rgb(14 26 38 / 0.12);
+  --color-lab-cyan: #12c6e3;
+  --color-lab-cyan-deep: #06708a;
+  --color-lab-gold: #fdb515;
+  --color-lab-gold-deep: #8a5a00;
+  --color-lab-blue: #003262;
+  --color-lab-night: #0b1520;
+
+  --color-wing-work: #12c6e3;
+  --color-wing-projects: #8b7cf6;
+  --color-wing-education: #fdb515;
+  --color-wing-hobbies: #39d98a;
+  --color-wing-about: #ff7a6b;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    color: var(--color-lab-ink);
+    background: var(--color-lab-bg);
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lab-cyan-deep);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .lab-grid-bg {
+    background-color: var(--color-lab-bg);
+    background-image:
+      linear-gradient(rgb(14 26 38 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(14 26 38 / 0.045) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .lab-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-lab-cyan-deep);
+  }
+  .lab-card {
+    background: var(--color-lab-panel);
+    border: 1px solid var(--color-lab-line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgb(14 26 38 / 0.04), 0 8px 28px rgb(14 26 38 / 0.06);
+  }
+  .lab-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.6rem 1.1rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-lab-line);
+    background: var(--color-lab-panel);
+    color: var(--color-lab-ink);
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      transform 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .lab-button:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-lab-cyan-deep);
+    box-shadow: 0 4px 14px rgb(18 198 227 / 0.25);
+  }
+  .lab-button-primary {
+    background: var(--color-lab-ink);
+    border-color: var(--color-lab-ink);
+    color: #fff;
+  }
+  .lab-button-primary:hover {
+    border-color: var(--color-lab-cyan);
+  }
+  .lab-chip {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: rgb(18 198 227 / 0.1);
+    color: var(--color-lab-cyan-deep);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .lab-placeholder {
+    display: inline-block;
+    padding: 0.05rem 0.5rem;
+    border: 1px dashed rgb(14 26 38 / 0.3);
+    border-radius: 6px;
+    color: var(--color-lab-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    letter-spacing: 0.04em;
+  }
+  .pixelated {
+    image-rendering: pixelated;
+  }
+}
+
+/* Quick view carousels: native swipe and scroll-snap work without JavaScript; the buttons need it. */
+@layer components {
+  .qv-carousel-track {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    padding: 0.25rem 1rem 1rem;
+    margin-inline: -1rem;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .qv-carousel-track > * {
+    scroll-snap-align: center;
+    flex: 0 0 min(36rem, calc(100vw - 3rem));
+  }
+  .qv-carousel-controls {
+    display: none;
+  }
+  .js .qv-carousel-controls {
+    display: flex;
+  }
+}
+
+/*
+ * The fallback (the Quick view embedded in the lab's page) is visible without JavaScript, for crawlers and link
+ * previews. An inline script in <head> adds .js, which hides it until the boot code decides the 3D lab cannot run.
+ */
+.js #fallback {
+  display: none;
+}
+.js.show-fallback #fallback {
+  display: block;
+}
+.js.show-fallback #app {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
