@@ -30,7 +30,10 @@ function HudCard({ children, position = 'bottom' }: { children: React.ReactNode;
   return (
     <div
       className={`pointer-events-none fixed left-1/2 z-20 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 ${
-        position === 'bottom' ? 'bottom-[max(7rem,calc(env(safe-area-inset-bottom)+6rem))] sm:bottom-24' : 'top-[max(4.5rem,env(safe-area-inset-top))]'
+        position === 'bottom'
+          ? 'bottom-[max(7rem,calc(env(safe-area-inset-bottom)+6rem))] sm:bottom-24'
+          : // Below the minimap and zone label until the screen is wide enough for the card to fit beside them.
+            'top-[max(12.5rem,calc(env(safe-area-inset-top)+12rem))] sm:top-60 lg:top-[max(4.5rem,env(safe-area-inset-top))]'
       }`}
     >
       <div className="rounded-2xl bg-lab-night/85 px-4 py-3 text-white shadow-xl">{children}</div>

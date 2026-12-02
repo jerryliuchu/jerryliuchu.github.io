@@ -62,6 +62,11 @@ function Prompt() {
 
 function CoreCounter() {
   const collected = useGameStore((state) => state.collected.length)
+  const mapOpen = useGameStore((state) => state.mapOpen)
+  // The open map shows the count itself, and on phones this chip would sit on the map's corner.
+  if (mapOpen) {
+    return null
+  }
   return (
     <div
       className="pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 flex items-center gap-2 rounded-full bg-lab-night/80 px-3 py-1.5 font-mono text-xs font-semibold text-white sm:right-6"
@@ -89,9 +94,27 @@ function ClickToLook() {
   )
 }
 
+const CENTERED_TOASTS = 'left-1/2 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2'
+
+/**
+ * Where toasts sit. Normally they're below the minimap, zone label and parkour timer. While the map is open they move
+ * off its rooms: to the bottom (above the phone's Jump button), or on a landscape phone into the free left column.
+ */
+function toastPlacement({ mapOpen, isTouch }: { mapOpen: boolean; isTouch: boolean }): string {
+  if (!mapOpen) {
+    return `${CENTERED_TOASTS} top-[max(17.5rem,calc(env(safe-area-inset-top)+17rem))] sm:top-80 lg:top-40`
+  }
+  if (isTouch) {
+    return `${CENTERED_TOASTS} bottom-[max(7rem,calc(env(safe-area-inset-bottom)+6rem))] landscape:top-[max(1rem,env(safe-area-inset-top))] landscape:bottom-auto landscape:left-[max(1rem,env(safe-area-inset-left))] landscape:w-[calc(44vw-2.5rem)] landscape:translate-x-0`
+  }
+  return `${CENTERED_TOASTS} bottom-6`
+}
+
 function Toasts() {
   const toasts = useGameStore((state) => state.toasts)
   const dismiss = useGameStore((state) => state.dismissToast)
+  const mapOpen = useGameStore((state) => state.mapOpen)
+  const isTouch = useGameStore((state) => state.isTouch)
   useEffect(() => {
     if (toasts.length === 0) {
       return
@@ -102,7 +125,7 @@ function Toasts() {
   }, [toasts, dismiss])
   return (
     <div
-      className="pointer-events-none fixed top-[max(12.5rem,calc(env(safe-area-inset-top)+12rem))] left-1/2 z-20 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col items-center gap-2 sm:top-20"
+      className={`pointer-events-none fixed z-[25] flex flex-col items-center gap-2 ${toastPlacement({ mapOpen, isTouch })}`}
       role="status"
       aria-live="polite"
     >

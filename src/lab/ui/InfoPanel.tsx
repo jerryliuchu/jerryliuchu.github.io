@@ -85,10 +85,7 @@ function WelcomePanel() {
         <button
           type="button"
           className="lab-button"
-          onClick={() => {
-            useGameStore.getState().closeOverlay()
-            openMap()
-          }}
+          onClick={() => openMap({ fromPanel: true })}
         >
           Open the map
         </button>

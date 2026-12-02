@@ -33,10 +33,7 @@ export function PauseMenu() {
         <button
           type="button"
           className="lab-button"
-          onClick={() => {
-            useGameStore.getState().closeOverlay()
-            openMap()
-          }}
+          onClick={() => openMap({ fromPanel: true })}
         >
           Map & tour
         </button>

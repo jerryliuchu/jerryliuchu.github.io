@@ -39,15 +39,22 @@ export function openPanel(overlay: Overlay): void {
  * Opens the full map over the game. The cursor is freed so it can click rooms and tour stops, but the player keeps
  * walking. The map is marked open before the lock is released, so losing the lock doesn't pause the game.
  */
-export function openMap(): void {
+export function openMap({ fromPanel = false }: { fromPanel?: boolean } = {}): boolean {
   const state = useGameStore.getState()
-  if (state.phase !== 'playing' || state.overlay !== null || state.activity !== null || state.mapOpen) {
+  const blockedByPanel = state.overlay !== null && !fromPanel
+  if (state.phase !== 'playing' || blockedByPanel || state.activity !== null || state.mapOpen) {
     console.info('lab.map.openSkipped', { phase: state.phase, overlay: state.overlay?.kind ?? null, activity: state.activity?.kind ?? null, mapOpen: state.mapOpen })
-    return
+    if (state.activity !== null) {
+      state.toast('Leave the game first (Q, or the ✕ on its card) to open the map.')
+    }
+    return false
   }
+  // From a panel's button the panel gives way to the map; the cursor is already free there.
+  state.closeOverlay()
   state.setMapOpen(true)
   releaseLook()
-  console.info('lab.map.opened')
+  console.info('lab.map.opened', { fromPanel })
+  return true
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import { useGameStore } from '../../../state/gameStore'
 import { DATA_CORE_IDS, WING_IDS, WING_NAMES, WING_SUBTITLES, type WingId, type ZoneId } from '../../../state/ids'
 import { CORRIDOR, ELEVATOR, HUB, LOBBY, VAULT, WINGS, zoneAt } from '../../layout'
@@ -18,6 +18,30 @@ export const FULL_PLAN_VIEWBOX = '-50 -50 100 100'
 /** Keeps a label upright at `radius` meters out along a compass angle. */
 function uprightAt(angle: number, radius: number): string {
   return `rotate(${angle}) translate(0 ${-radius}) rotate(${-angle})`
+}
+
+/**
+ * Props that make an SVG group a keyboard-usable button (Enter activates; Space is the game's jump key). Tour badges sit
+ * inside their room's button, so the innermost button handles the event and the room underneath doesn't also travel.
+ */
+function svgButton(label: string, activate: () => void) {
+  return {
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-label': label,
+    className: 'pointer-events-auto cursor-pointer outline-none focus-visible:[&_:is(rect,circle)]:stroke-white',
+    onClick: (event: MouseEvent) => {
+      event.stopPropagation()
+      activate()
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        event.stopPropagation()
+        activate()
+      }
+    },
+  }
 }
 
 interface NumberedStop {
@@ -69,12 +93,7 @@ export function FloorPlan({ interactive, zone }: { interactive: boolean; zone: Z
       ))}
       <circle r={HUB.radius} fill={atriumHere ? 'rgba(63,224,247,0.16)' : 'rgba(255,255,255,0.1)'} stroke="rgba(63,224,247,0.8)" strokeWidth={atriumHere ? 0.7 : 0.4} />
       <circle r={HUB.tableRadius} fill="rgba(63,224,247,0.5)" />
-      <g
-        className={interactive ? 'pointer-events-auto cursor-pointer' : undefined}
-        role={interactive ? 'button' : undefined}
-        aria-label={interactive ? 'Go to the atrium' : undefined}
-        onClick={interactive ? () => travelTo({ kind: 'atrium' }) : undefined}
-      >
+      <g {...(interactive ? svgButton('Go to the atrium', () => travelTo({ kind: 'atrium' })) : {})}>
         <circle r="5" cy="-4.6" fill="transparent" />
         <text y="-4" textAnchor="middle" fontSize="2.4" fontWeight="700" fill="#fff">
           Atrium
@@ -103,15 +122,8 @@ function StopBadges({ stops, y }: { stops: readonly NumberedStop[]; y: number })
       {stops.map((stop, position) => (
         <g
           key={stop.index}
-          className="pointer-events-auto cursor-pointer"
-          role="button"
-          aria-label={`Tour stop ${stop.index + 1}: ${stop.title}`}
+          {...svgButton(`Tour stop ${stop.index + 1}: ${stop.title}`, () => travelTo({ kind: 'tour', stop: stop.index }))}
           transform={`translate(${firstX + position * BADGE_SPACING} ${y})`}
-          onClick={(event) => {
-            // The badge sits on a room, which is a travel button too; the tour stop wins.
-            event.stopPropagation()
-            travelTo({ kind: 'tour', stop: stop.index })
-          }}
         >
           <circle r={BADGE_RADIUS} fill="#0b1520" stroke="#ffc94a" strokeWidth="0.35" />
           <text y="0.7" textAnchor="middle" fontSize="1.9" fontWeight="700" fill="#ffc94a">
@@ -127,12 +139,7 @@ function WingRoom({ wing, interactive, here, stops }: { wing: WingId; interactiv
   const spec = WINGS[wing]
   const labelRadius = CORRIDOR.end + spec.depth / 2
   return (
-    <g
-      className={interactive ? 'pointer-events-auto cursor-pointer' : undefined}
-      role={interactive ? 'button' : undefined}
-      aria-label={interactive ? `Go to ${WING_NAMES[wing]}` : undefined}
-      onClick={interactive ? () => travelTo({ kind: 'wing', wing }) : undefined}
-    >
+    <g {...(interactive ? svgButton(`Go to ${WING_NAMES[wing]}`, () => travelTo({ kind: 'wing', wing })) : {})}>
       <g transform={`rotate(${spec.angle})`}>
         <rect x={-CORRIDOR.width / 2} y={-CORRIDOR.end} width={CORRIDOR.width} height={CORRIDOR.end - HUB.radius} fill="rgba(255,255,255,0.08)" />
         <rect

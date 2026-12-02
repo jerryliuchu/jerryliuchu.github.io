@@ -37,4 +37,17 @@ test('starts the guided tour from a numbered stop on the map', async ({ page }) 
   await expect(page.getByTestId('lab-map')).toBeHidden()
   await expect(page.getByTestId('tour-bar')).toContainText('Tour 3/')
   await expect.poll(async () => (await labState(page)).zone, { timeout: 5_000 }).toBe('wing:projects')
+  // The stop opens its panel on arrival with the cursor free for it, rather than re-locking and pausing.
+  await expect.poll(async () => (await labState(page)).overlay, { timeout: 5_000 }).not.toBeNull()
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
+  await expect(page.getByTestId('pause-menu')).toBeHidden()
+})
+
+test('travels to a room chosen with the keyboard', async ({ page }) => {
+  await enterLab(page)
+  await page.keyboard.press('Tab')
+  await page.getByRole('button', { name: 'Go to Operations Hall' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('lab-map')).toBeHidden()
+  await expect.poll(async () => (await labState(page)).zone, { timeout: 5_000 }).toBe('wing:work')
 })

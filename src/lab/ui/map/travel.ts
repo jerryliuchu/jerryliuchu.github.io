@@ -3,12 +3,13 @@ import { closeMap } from '../../input/pointerLock'
 
 /**
  * Travels somewhere from the map or the tour bar: closes whatever was open and lets the game loop fade, move the
- * player, and fade back in. Called from a click, so mouse look resumes straight away on desktop.
+ * player, and fade back in. Leaving the map for a room resumes mouse look straight away on desktop (this runs from a
+ * click); a tour stop opens its panel on arrival, so the cursor stays free for it.
  */
 export function travelTo(request: TravelRequest): void {
   const store = useGameStore.getState()
   if (store.mapOpen) {
-    closeMap({ resumeLook: true })
+    closeMap({ resumeLook: request.kind !== 'tour' })
   }
   store.closeOverlay()
   store.setTourStop(request.kind === 'tour' ? request.stop : null)

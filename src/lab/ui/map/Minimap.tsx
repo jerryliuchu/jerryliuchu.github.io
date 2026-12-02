@@ -27,10 +27,12 @@ export function Minimap() {
     }
   })
   return (
-    <div className={`fixed top-[max(1rem,env(safe-area-inset-top))] left-[max(1rem,env(safe-area-inset-left))] z-20 flex flex-col items-start gap-2 sm:left-6 ${mapOpen ? 'invisible' : ''}`}>
+    <div
+      className={`pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] left-[max(1rem,env(safe-area-inset-left))] z-20 flex flex-col items-start gap-2 sm:left-[max(1.5rem,env(safe-area-inset-left))] ${mapOpen ? 'invisible' : ''}`}
+    >
       <button
         type="button"
-        className="relative h-30 w-30 shrink-0 overflow-hidden rounded-full bg-lab-night/80 shadow-lg ring-2 ring-white/25 sm:h-40 sm:w-40"
+        className="pointer-events-auto relative h-30 w-30 shrink-0 overflow-hidden rounded-full bg-lab-night/80 shadow-lg ring-2 ring-white/25 sm:h-40 sm:w-40"
         onClick={() => openMap()}
         aria-label="Open the map"
         data-testid="minimap"

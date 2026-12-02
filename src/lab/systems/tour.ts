@@ -1,5 +1,6 @@
 import { PROJECT_SLIDES, WORK_SLIDES } from '../../content'
 import { useGameStore, type Overlay } from '../../state/gameStore'
+import { openPanel } from '../input/pointerLock'
 import { ABOUT_PLACES, EDUCATION_PLACES, GALLERY, inLobby, inWing, LOBBY_PLACES, lookingAt } from '../placements'
 import type { Viewpoint } from '../layout'
 
@@ -13,15 +14,16 @@ export interface TourStop {
   open: () => void
 }
 
+// Through openPanel, like every other panel: it frees the cursor so the panel can be clicked on arrival.
 function openInfo(overlay: Overlay): () => void {
-  return () => useGameStore.getState().openOverlay(overlay)
+  return () => openPanel(overlay)
 }
 
 function openSlides(deck: 'work' | 'projects', size: number): () => void {
   return () => {
     const store = useGameStore.getState()
     store.showSlide(deck, 0, size)
-    store.openOverlay({ kind: 'slides', deck })
+    openPanel({ kind: 'slides', deck })
   }
 }
 
