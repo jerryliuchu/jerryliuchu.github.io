@@ -84,11 +84,15 @@ describe('work.ts', () => {
     expect(() => formatYearMonth('2026-13')).toThrow()
   })
 
-  it('keeps every number out of the Aven entry until Aven clears its business figures', () => {
-    // Checks for any digit rather than for the figures themselves, which would put them in this public repo.
+  it('masks Aven business figures as XX, allowing only the cleared pipeline runtime numbers', () => {
+    // Checks against an allow-list rather than for the figures themselves, which would put them in this public repo.
+    const CLEARED_AVEN_NUMBERS = ['6', '20']
     const aven = WORK.find((entry) => entry.id === 'aven')!
     const avenText = [aven.summary, ...aven.bullets].join(' ')
-    expect(avenText).not.toMatch(/\d/)
+    const numbers = avenText.match(/\d+(?:[.,]\d+)*/g) ?? []
+    expect(numbers.filter((number) => !CLEARED_AVEN_NUMBERS.includes(number))).toEqual([])
+    expect(avenText).toContain('~XX cardholders')
+    expect(avenText).toContain('~$XM revenue')
   })
 })
 

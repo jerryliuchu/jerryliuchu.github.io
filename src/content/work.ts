@@ -36,12 +36,12 @@ export const WORK: WorkEntry[] = [
     type: 'Internship',
     url: 'https://www.aven.com/',
     logo: '/content/work/aven.png',
-    // ✎ Jerry to confirm. The résumé's business figures are left out until Aven clears them for public use.
+    // Same wording as the public résumé. Aven's business figures are masked as XX until Aven clears them for public use.
     summary: 'Rewards backend, data pipelines, and response modeling for direct mail.',
     bullets: [
-      'Shipping the Rewards OG selection backend: session-bound GET/PUT APIs and a five-category registry giving direct-mail cardholders boosted cashback on one category.',
-      'Building the Snowflake data pipeline behind the direct-mail model, partitioning and sorting transaction, demographic, and household data into response features.',
-      'Training the direct-mail response model to target the households most likely to respond and grow cardholder-to-HELOC conversion.',
+      'Shipping the Rewards OG selection backend, built with session-bound GET/PUT APIs and a five-category registry giving direct-mail cardholders XX% cashback on one category (+$XX/yr after HELOC upgrade), gaining ~XX cardholders and ~XX% YoY growth.',
+      'Building the Snowflake data pipeline behind the direct-mail model: partitioned and sorted ~XM transaction, demographic, and household rows into response features, cutting model-prep runtime from ~6 hours to ~20 minutes and raising targeting lift to ~XX%.',
+      'Training the direct-mail response model to target households most likely to respond (XX%→XX%), lifting cardholder-to-HELOC conversion to XX% - XX HELOCs, ~$XM revenue, saved ~$XM acquisition cost, providing ~$XM in annual customer cashback bonuses.',
     ],
   },
   {
