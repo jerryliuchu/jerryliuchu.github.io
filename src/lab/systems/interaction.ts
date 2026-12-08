@@ -148,10 +148,15 @@ export function getCurrentTarget(): Interactable | null {
 
 /**
  * Uses the current target. Called straight from the input event (key, click, button), so things that open a new
- * tab or an email still count as a direct response to the visitor's action and are not blocked as pop-ups.
+ * tab or an email still count as a direct response to the visitor's action and are not blocked as pop-ups. Nothing is
+ * used during a fast-travel fade: the player is about to be somewhere else.
  */
 export function activateCurrentTarget(): boolean {
   if (currentTarget === null || currentTarget.enabled?.() === false) {
+    return false
+  }
+  if (runtime.traveling) {
+    console.info('lab.interaction.skippedWhileTraveling', { id: currentTarget.id, via: 'target' })
     return false
   }
   console.info('lab.interaction.used', { id: currentTarget.id })
@@ -159,10 +164,14 @@ export function activateCurrentTarget(): boolean {
   return true
 }
 
-/** Uses whatever is under a tap on the screen (normalized device coordinates −1…1). */
+/** Uses whatever is under a tap on the screen (normalized device coordinates −1…1), unless a fast travel is under way. */
 export function activateAtScreen(ndcX: number, ndcY: number): boolean {
   const camera = runtime.camera
   if (camera === null) {
+    return false
+  }
+  if (runtime.traveling) {
+    console.info('lab.interaction.skippedWhileTraveling', { via: 'tap' })
     return false
   }
   const origin: Vec3Tuple = [camera.position.x, camera.position.y, camera.position.z]

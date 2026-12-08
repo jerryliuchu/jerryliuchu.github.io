@@ -36,6 +36,14 @@ export function openPanel(overlay: Overlay): void {
 }
 
 /**
+ * The toast for the map or a fast travel asked for during a climb or a curl set. Both are refused rather than run,
+ * since the game would carry on around a player who is no longer at its station.
+ */
+export function leaveGameFirstMessage(toDo: 'open the map' | 'travel'): string {
+  return `Leave the game first (Q, or Leave on its card) to ${toDo}.`
+}
+
+/**
  * Opens the full map over the game. The cursor is freed so it can click rooms and tour stops, but the player keeps
  * walking. The map is marked open before the lock is released, so losing the lock doesn't pause the game.
  */
@@ -45,7 +53,7 @@ export function openMap({ fromPanel = false }: { fromPanel?: boolean } = {}): bo
   if (state.phase !== 'playing' || blockedByPanel || state.activity !== null || state.mapOpen) {
     console.info('lab.map.openSkipped', { phase: state.phase, overlay: state.overlay?.kind ?? null, activity: state.activity?.kind ?? null, mapOpen: state.mapOpen })
     if (state.activity !== null) {
-      state.toast('Leave the game first (Q, or the ✕ on its card) to open the map.')
+      state.toast(leaveGameFirstMessage('open the map'))
     }
     return false
   }

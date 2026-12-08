@@ -23,6 +23,7 @@ import { activityRuntime } from './activityRuntime'
 import { BALL_RADIUS, launchBall, stepBall, type Ball, type BallEvent } from './basketball'
 import { holdPosition, moveProgress, ROUTE_ORDER, ROUTES, startClimb, stepClimb, type Hand } from './climbing'
 import { startCurl, stepCurl } from './curl'
+import { collectCore } from '../systems/Challenges'
 
 const ACCENT = WINGS.hobbies.color
 const FRAME = wingFrame('hobbies')
@@ -108,8 +109,12 @@ function StationPlaque({ station }: { station: HobbyStationId }) {
 
 // ── Climbing ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A climb or a curl set starts only from free play: not during another game, nor while a fast travel moves the player. */
+function canStartActivity(): boolean {
+  return useGameStore.getState().activity === null && !runtime.traveling
+}
+
 function ClimbingWall() {
-  const activity = useGameStore((state) => state.activity)
   return (
     <>
       {ROUTE_ORDER.map((route) =>
@@ -126,7 +131,7 @@ function ClimbingWall() {
             zone={ZONE}
             box={wingBox('hobbies', [x, y - 0.2, z + 0.3], [1.1, 1.6, 0.8])}
             label={`Climb the ${route} route`}
-            enabled={() => activity === null}
+            enabled={canStartActivity}
             onUse={() => beginClimb(route)}
           />
         )
@@ -222,7 +227,8 @@ function ClimbSystem() {
   return null
 }
 
-function endClimb(reason: 'topped' | 'fell' | 'left'): void {
+/** Ends the climb: drops the player onto the crash mat and, after a top-out, records the time and awards the core. */
+export function endClimb(reason: 'topped' | 'fell' | 'left'): void {
   const climb = activityRuntime.climb
   activityRuntime.climb = null
   const store = useGameStore.getState()
@@ -241,10 +247,7 @@ function endClimb(reason: 'topped' | 'fell' | 'left'): void {
     const result = store.recordResult(`climb:${climb.route}`, climbSeconds)
     sound.play('success')
     store.toast(`Topped out on ${climb.route} in ${climbSeconds.toFixed(1)} s${result.isNewBest ? ' · new best!' : ''}`, 'success')
-    if (store.collect('core:climbing')) {
-      sound.play('chime')
-      store.toast(`Data core found at the top of the wall! (${useGameStore.getState().collected.length}/8)`, 'success')
-    }
+    collectCore('core:climbing')
   } else if (reason === 'fell') {
     sound.play('land')
     store.toast('Pumped out! Shake out your arms and try again.')
@@ -266,7 +269,7 @@ function DumbbellStation() {
         zone={ZONE}
         box={wingBox('hobbies', [home[0], home[1], home[2]], [1.2, 0.9, 1.4])}
         label="Pick up the dumbbell: 30-second curl set"
-        enabled={() => activity === null}
+        enabled={canStartActivity}
         onUse={beginCurlSet}
       />
     </>
