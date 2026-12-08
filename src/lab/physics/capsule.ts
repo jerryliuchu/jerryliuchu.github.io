@@ -96,10 +96,15 @@ export function capsuleBoxContact(
 
 /** Whether the capsule's footprint (its radius around x, z) overlaps the box's top face. */
 export function footprintOverlapsTop(x: number, z: number, radius: number, box: BoxCollider): boolean {
+  return footprintDistanceSquared(x, z, box) < radius * radius
+}
+
+/** The squared horizontal distance from (x, z) to the box's top face; 0 over it. */
+export function footprintDistanceSquared(x: number, z: number, box: BoxCollider): number {
   const [localX, localZ] = toLocalXZ(box, x, z)
   const offsetX = localX - clamp(localX, -box.hx, box.hx)
   const offsetZ = localZ - clamp(localZ, -box.hz, box.hz)
-  return offsetX * offsetX + offsetZ * offsetZ < radius * radius
+  return offsetX * offsetX + offsetZ * offsetZ
 }
 
 function clamp(value: number, min: number, max: number): number {

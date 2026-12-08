@@ -149,7 +149,7 @@ describe('the fastest player speed the floors assume', () => {
       const random = seededRandom(seed)
       const anchor = anchors[Math.floor(random() * anchors.length)]!
       const player = new PlayerController(world)
-      player.speedMultiplier = random() < 0.7 ? RUNNING_SHOES_MULTIPLIER : 1
+      player.setRunningShoes(random() < 0.7)
       player.teleport(anchor.cx + anchor.hx + 0.5, 0.02, anchor.cz)
       player.addStepListener((stepped) => {
         topSpeed = Math.max(topSpeed, Math.hypot(stepped.velocity.x, stepped.velocity.z))

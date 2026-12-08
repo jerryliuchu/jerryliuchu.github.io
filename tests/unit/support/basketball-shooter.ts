@@ -13,7 +13,7 @@ import { HOBBY_PLACES } from '../../../src/lab/placements'
 export const RIM = HOBBY_PLACES.hoop.rim
 export const FREE_THROW_FEET: Vec3Tuple = [RIM[0], 0, HOBBY_PLACES.freeThrowZ]
 /** GameLoop clamps the look pitch to this, so a visitor looking all the way up or down repeats it exactly. */
-export const PITCH_LIMIT = 1.45
+export { PITCH_LIMIT } from '../../../src/lab/runtime'
 export const FRAME_RATES = [30, 60, 120, 144] as const
 
 /** Where a visitor stands (feet, wing frame) and looks (local yaw: 0 faces −z, toward the hoop; pitch: up is +). */
