@@ -164,11 +164,17 @@ export const MAINTENANCE_COURSE = {
 
 export const ATRIUM_CORE = polar(205, 12.6, 5.25)
 
-/** The running-shoes lap: checkpoint rings around the atrium, run clockwise from ring 0. */
+/**
+ * The running-shoes lap: checkpoint rings around the atrium, run clockwise from ring 0. Each ring stands upright
+ * across the lap, facing along it; `angle` is its compass angle around the atrium.
+ */
 export const LAP_RINGS = Array.from({ length: 8 }, (_, index) => {
   const angle = 230 + index * 45
   return { position: polar(angle, 7, 1.35), yaw: Math.PI / 2 - angle * DEG, angle }
 })
+export type LapRing = (typeof LAP_RINGS)[number]
+/** Each lap ring's radius, to the middle of its rim. */
+export const LAP_RING_RADIUS = 1.25
 
 /** A point in a wing's frame → world. */
 export function inWing(wing: WingId, local: Vec3Tuple): Vec3Tuple {
