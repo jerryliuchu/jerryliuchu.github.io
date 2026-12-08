@@ -78,6 +78,8 @@ export interface LapRun {
 export interface RecordResult {
   isNewBest: boolean
   previous: number | null
+  /** False when the result was refused (impossible for the game, or the visit is marked as tampered); never saved. */
+  accepted: boolean
 }
 
 interface GameState {
@@ -103,6 +105,8 @@ interface GameState {
   isTouch: boolean
   /** Light or dark, shared with the Quick view through src/theme/theme.ts (not part of `settings`). */
   theme: Theme
+  /** Goes up by one on every "Reset progress", so per-visit game state (like a basketball streak) can start over too. */
+  progressEpoch: number
 
   enter(): void
   openOverlay(overlay: Overlay): void
@@ -188,6 +192,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
   pointerLocked: false,
   isTouch: false,
   theme: readTheme(),
+  progressEpoch: 0,
 
   enter: () => set({ phase: 'playing' }),
   // A panel always replaces the map, so the two are never open together.
@@ -229,7 +234,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
       writeStored(BESTS_KEY, bests)
     }
     console.info('lab.record.result', { id, value, previous, isNewBest: better })
-    return { isNewBest: better, previous }
+    return { isNewBest: better, previous, accepted: true }
   },
   updateSettings: (settings) => {
     const next = { ...get().settings, ...settings }
@@ -266,7 +271,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     set({ theme })
   },
   resetProgress: () => {
-    set({ collected: [], bests: {} })
+    set((state) => ({ collected: [], bests: {}, progressEpoch: state.progressEpoch + 1 }))
     removeStored(COLLECTED_KEY)
     removeStored(BESTS_KEY)
     console.info('lab.progress.reset')

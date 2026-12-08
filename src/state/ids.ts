@@ -72,3 +72,13 @@ export const DATA_CORE_IDS = [
   'core:maintenance',
 ] as const
 export type DataCoreId = (typeof DATA_CORE_IDS)[number]
+
+/** How many different data cores `collected` holds, ignoring duplicates and anything that isn't a core. */
+export function countFoundCores(collected: readonly string[]): number {
+  return DATA_CORE_IDS.filter((id) => collected.includes(id)).length
+}
+
+/** Whether every data core has been found, which opens the vault. */
+export function allCoresFound(collected: readonly string[]): boolean {
+  return countFoundCores(collected) === DATA_CORE_IDS.length
+}

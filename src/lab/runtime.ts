@@ -29,6 +29,22 @@ export const runtime = {
   renderStats: { calls: 0, triangles: 0 },
   /** Set by the travel system; moves the player at the darkest point of a fade. */
   pendingViewpoint: null as Viewpoint | null,
+  /** Whether a fade-and-move (fast travel, a tour stop) is under way; activities don't start until it finishes. */
+  traveling: false,
+}
+
+/** The longest frame the lab simulates in one go; a longer stall (a hidden tab, a debugger pause) just slows the game. */
+export const MAX_FRAME_SECONDS = 0.1
+
+/**
+ * A frame's duration as the game uses it: never negative (a clock set back mustn't rewind timers or refill stamina),
+ * never NaN, and at most MAX_FRAME_SECONDS.
+ */
+export function clampFrameDelta(rawDelta: number): number {
+  if (!Number.isFinite(rawDelta) || rawDelta <= 0) {
+    return 0
+  }
+  return Math.min(rawDelta, MAX_FRAME_SECONDS)
 }
 
 /** Puts the player at a viewpoint immediately (no fade). */

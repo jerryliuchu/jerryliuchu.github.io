@@ -45,6 +45,9 @@ export const DEFAULT_TUNING: PlayerTuning = {
   maxStepsPerFrame: 12,
 }
 
+/** How much faster the running shoes make walking and sprinting. */
+export const RUNNING_SHOES_MULTIPLIER = 1.6
+
 /** What the player wants to do this frame, from the keyboard or the touch joystick. */
 export interface MoveIntent {
   /** −1 (left) … 1 (right). */
@@ -59,6 +62,9 @@ export interface Vec3 {
   y: number
   z: number
 }
+
+/** Called after every fixed step, with the player as it stands at the end of that step. */
+export type StepListener = (player: PlayerController) => void
 
 const GROUND_NORMAL_Y = 0.6
 const COLLISION_ITERATIONS = 4
@@ -89,14 +95,37 @@ export class PlayerController {
   private accumulator = 0
   private readonly nearby: BoxCollider[] = []
   private readonly contact: Contact = { nx: 0, ny: 0, nz: 0, depth: 0 }
+  private stepCount = 0
+  private teleportCount = 0
+  private readonly stepListeners = new Set<StepListener>()
 
   constructor(
     private readonly world: ColliderWorld,
     readonly tuning: PlayerTuning = DEFAULT_TUNING,
   ) {}
 
+  /**
+   * Fixed steps simulated so far. Timed runs count these instead of reading a clock, so a frame's timing (a stall, a
+   * clock set back) can neither stretch nor shrink a recorded time.
+   */
+  get steps(): number {
+    return this.stepCount
+  }
+
+  /** How many times the player has been teleported; a run that sees this change was not run on foot. */
+  get teleports(): number {
+    return this.teleportCount
+  }
+
+  /** Calls `listener` after every fixed step, for systems that must notice the exact step something happened on. */
+  addStepListener(listener: StepListener): () => void {
+    this.stepListeners.add(listener)
+    return () => this.stepListeners.delete(listener)
+  }
+
   /** Moves the player instantly, with no velocity and no blending from the old spot. */
   teleport(x: number, y: number, z: number): void {
+    this.teleportCount += 1
     for (const point of [this.position, this.previousPosition, this.renderPosition]) {
       point.x = x
       point.y = y
@@ -132,6 +161,10 @@ export class PlayerController {
       this.step(fixedStep, intent, yaw)
       this.accumulator -= fixedStep
       steps += 1
+      this.stepCount += 1
+      for (const listener of this.stepListeners) {
+        listener(this)
+      }
     }
     if (steps === maxStepsPerFrame) {
       this.accumulator = 0

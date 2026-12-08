@@ -60,6 +60,9 @@ export function holdPosition([across, up]: [number, number]): Vec3Tuple {
   return [wall.left + across, up, wall.face + 0.07]
 }
 
+/** The shortest time one move between holds takes; a route can't be climbed faster than its moves allow. */
+export const MOVE_SECONDS = 0.22
+
 export type Hand = 'left' | 'right'
 
 /** The hand that reaches from hold `index` to the next one: toward the side the next hold is on. */
@@ -93,7 +96,7 @@ export function startClimb(route: ClimbRoute): ClimbState {
 export function stepClimb(state: ClimbState, delta: number, pressed: Hand | null): ClimbEvent {
   const route = ROUTES[state.route]
   state.elapsed += delta
-  state.moveProgress = Math.min(1, state.moveProgress + delta / 0.22)
+  state.moveProgress = Math.min(1, state.moveProgress + delta / MOVE_SECONDS)
   state.stamina -= route.drainPerSecond * delta
   if (state.stamina <= 0) {
     state.stamina = 0

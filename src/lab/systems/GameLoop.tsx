@@ -6,9 +6,10 @@ import { useGameStore, type TravelRequest } from '../../state/gameStore'
 import { sound } from '../audio/sound'
 import { consumeJump, consumeLook, readMoveIntent, STILL } from '../input/input'
 import { ATRIUM_VIEWPOINT, polar, SPAWN, wingEntranceViewpoint, zoneAt, type Viewpoint } from '../layout'
-import { placePlayer, runtime } from '../runtime'
+import { clampFrameDelta, placePlayer, runtime } from '../runtime'
 import { TOUR_STOPS } from './tour'
 import { clearTarget, refreshTarget } from './interaction'
+import { RUNNING_SHOES_MULTIPLIER } from '../physics/playerController'
 import { updateVisibleZones } from './zones'
 
 /** Radians of turn per pixel of mouse movement, and per pixel of touch drag. */
@@ -68,7 +69,7 @@ export function GameLoop() {
   }, [])
 
   useFrame((_, rawDelta) => {
-    const delta = Math.min(rawDelta, 0.1)
+    const delta = clampFrameDelta(rawDelta)
     const state = useGameStore.getState()
     const player = runtime.player
     runtime.time += delta
@@ -103,7 +104,7 @@ export function GameLoop() {
       if (consumeJump() && !overlayOpen) {
         player.requestJump()
       }
-      player.speedMultiplier = state.shoesOn ? 1.6 : 1
+      player.speedMultiplier = state.shoesOn ? RUNNING_SHOES_MULTIPLIER : 1
       const intent = overlayOpen || loop.current.travel !== null ? STILL : readMoveIntent()
       player.update(delta, intent, runtime.look.yaw)
       if (player.position.y < -15) {
@@ -192,6 +193,7 @@ function runTravel(
   if (request !== null) {
     const { viewpoint, onArrive } = viewpointFor(request)
     loop.travel = { viewpoint, fadingIn: false, onArrive }
+    runtime.traveling = true
     sound.play('whoosh')
     console.info('lab.travel.started', { request })
   }
@@ -212,5 +214,6 @@ function runTravel(
   runtime.fade = Math.max(0, runtime.fade - step)
   if (runtime.fade <= 0) {
     loop.travel = null
+    runtime.traveling = false
   }
 }

@@ -12,7 +12,7 @@ import { toLocal, toWorld, WINGS, wingFrame } from '../layout'
 import { currentPage, notebookSnapshot, PAGE_HEIGHT, PAGE_WIDTH, readNotebook, showsLegacyDrawing, subscribeNotebook, visibleActions } from '../notebook'
 import { drawActions, PAPER_COLOR } from '../notebookInk'
 import { HOBBY_PLACES } from '../placements'
-import { placePlayer, runtime } from '../runtime'
+import { clampFrameDelta, placePlayer, runtime } from '../runtime'
 import { drawWrapped, FONT } from '../textures/canvas'
 import { CanvasPanel } from '../textures/CanvasPanel'
 import { drawPlaque, drawSign } from '../textures/signs'
@@ -177,7 +177,7 @@ function ClimbSystem() {
     if (climb === null) {
       return
     }
-    const delta = Math.min(rawDelta, 0.1)
+    const delta = clampFrameDelta(rawDelta)
     const leftHeld = input.keys.has('KeyA') || input.keys.has('ArrowLeft')
     const rightHeld = input.keys.has('KeyD') || input.keys.has('ArrowRight')
     let pressed: Hand | null = activityRuntime.touchHand
@@ -306,7 +306,7 @@ function CurlSystem() {
     if (curl === null) {
       return
     }
-    const delta = Math.min(rawDelta, 0.1)
+    const delta = clampFrameDelta(rawDelta)
     if (consumeExit()) {
       finishCurl(false)
       return
@@ -447,7 +447,7 @@ function BasketballSystem() {
   const orange = useMemo(() => solidMaterial('#ff7a1a'), [])
 
   useFrame((_, rawDelta) => {
-    const delta = Math.min(rawDelta, 0.1)
+    const delta = clampFrameDelta(rawDelta)
     const store = useGameStore.getState()
     const holding = store.holdingBall
     cooldown.current = Math.max(0, cooldown.current - delta)
