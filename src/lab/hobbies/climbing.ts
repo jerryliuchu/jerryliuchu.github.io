@@ -76,33 +76,50 @@ export function handForMove(route: ClimbRoute, index: number): Hand | null {
   return to[0] < from[0] ? 'left' : 'right'
 }
 
+/** The best time a route allows: every move after the first one, each at its quickest. */
+export function fastestClimbSeconds(route: ClimbRoute): number {
+  const moves = ROUTES[route].holds.length - 1
+  return (moves - 1) * MOVE_SECONDS
+}
+
 export interface ClimbState {
   route: ClimbRoute
   hold: number
   stamina: number
+  /** Seconds since the climb started. */
   elapsed: number
-  /** 0…1 progress of the move to `hold` from the previous one. */
-  moveProgress: number
+  /**
+   * When the move onto `hold` was made, in climb seconds; the next move is allowed MOVE_SECONDS later. Once the climb
+   * tops out, this is its time.
+   */
+  movedAt: number
   slips: number
 }
 
 export type ClimbEvent = 'moved' | 'slipped' | 'topped' | 'fell' | null
 
 export function startClimb(route: ClimbRoute): ClimbState {
-  return { route, hold: 0, stamina: 100, elapsed: 0, moveProgress: 1, slips: 0 }
+  // As if a move had just finished, so the first reach is allowed straight away.
+  return { route, hold: 0, stamina: 100, elapsed: 0, movedAt: -MOVE_SECONDS, slips: 0 }
+}
+
+/** 0…1 progress of the move onto `hold` from the previous one, for the camera's easing. */
+export function moveProgress(state: ClimbState): number {
+  return Math.min(1, Math.max(0, (state.elapsed - state.movedAt) / MOVE_SECONDS))
 }
 
 /** Advances a climb by `delta` seconds, given the hand pressed this frame (if any). */
 export function stepClimb(state: ClimbState, delta: number, pressed: Hand | null): ClimbEvent {
   const route = ROUTES[state.route]
+  const frameStartedAt = state.elapsed
   state.elapsed += delta
-  state.moveProgress = Math.min(1, state.moveProgress + delta / MOVE_SECONDS)
   state.stamina -= route.drainPerSecond * delta
   if (state.stamina <= 0) {
     state.stamina = 0
     return 'fell'
   }
-  if (pressed === null || state.moveProgress < 1) {
+  const nextMoveAllowedAt = state.movedAt + MOVE_SECONDS
+  if (pressed === null || nextMoveAllowedAt > state.elapsed) {
     return null
   }
   const needed = handForMove(state.route, state.hold)
@@ -115,6 +132,9 @@ export function stepClimb(state: ClimbState, delta: number, pressed: Hand | null
     return state.stamina <= 0 ? 'fell' : 'slipped'
   }
   state.hold += 1
-  state.moveProgress = 0
+  // Presses are only seen once a frame. One in the frame the move became allowed counts from that moment, so the
+  // quickest climb takes the same time at any refresh rate. A later press counts from its own frame, so time spent
+  // waiting at a hold is never saved up for the moves after it.
+  state.movedAt = nextMoveAllowedAt >= frameStartedAt ? nextMoveAllowedAt : state.elapsed
   return state.hold === route.holds.length - 1 ? 'topped' : 'moved'
 }

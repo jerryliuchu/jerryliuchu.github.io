@@ -21,7 +21,7 @@ import { formatRecord, STATION_RECORDS } from '../ui/records'
 import { glowMaterial, InteractableOnly, solidMaterial, WingSpace, wingBox } from '../exhibits/common'
 import { activityRuntime } from './activityRuntime'
 import { BALL_RADIUS, launchBall, stepBall, type Ball, type BallEvent } from './basketball'
-import { holdPosition, ROUTE_ORDER, ROUTES, startClimb, stepClimb, type Hand } from './climbing'
+import { holdPosition, moveProgress, ROUTE_ORDER, ROUTES, startClimb, stepClimb, type Hand } from './climbing'
 import { startCurl, stepCurl } from './curl'
 
 const ACCENT = WINGS.hobbies.color
@@ -212,7 +212,8 @@ function ClimbSystem() {
     const holds = ROUTES[climb.route].holds
     const from = holdPosition(holds[Math.max(0, climb.hold - 1)]!)
     const to = holdPosition(holds[climb.hold]!)
-    const t = climb.moveProgress * climb.moveProgress * (3 - 2 * climb.moveProgress)
+    const progress = moveProgress(climb)
+    const t = progress * progress * (3 - 2 * progress)
     const local: [number, number, number] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t - 0.25, from[2] + 0.85]
     const world = toWorld(FRAME, local)
     camera.position.set(world[0], world[1], world[2])
@@ -233,11 +234,13 @@ function endClimb(reason: 'topped' | 'fell' | 'left'): void {
   const [x] = holdPosition(hold)
   const standOn = toWorld(FRAME, [x, HOBBY_PLACES.crashMat.top, HOBBY_PLACES.crashMat.maxZ - 1.0])
   placePlayer({ position: standOn, yaw: FRAME.yaw, pitch: 0.35 })
-  console.info('lab.climb.ended', { route: climb.route, reason, hold: climb.hold, seconds: climb.elapsed })
+  console.info('lab.climb.ended', { route: climb.route, reason, hold: climb.hold, elapsed: climb.elapsed, movedAt: climb.movedAt })
   if (reason === 'topped') {
-    const result = store.recordResult(`climb:${climb.route}`, climb.elapsed)
+    // The move onto the top hold ends the climb, so its time is the climb's time.
+    const climbSeconds = climb.movedAt
+    const result = store.recordResult(`climb:${climb.route}`, climbSeconds)
     sound.play('success')
-    store.toast(`Topped out on ${climb.route} in ${climb.elapsed.toFixed(1)} s${result.isNewBest ? ' · new best!' : ''}`, 'success')
+    store.toast(`Topped out on ${climb.route} in ${climbSeconds.toFixed(1)} s${result.isNewBest ? ' · new best!' : ''}`, 'success')
     if (store.collect('core:climbing')) {
       sound.play('chime')
       store.toast(`Data core found at the top of the wall! (${useGameStore.getState().collected.length}/8)`, 'success')
