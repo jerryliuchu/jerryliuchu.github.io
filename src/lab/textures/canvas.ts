@@ -128,12 +128,28 @@ export function loadImage(source: string): Promise<HTMLImageElement> {
       const image = new Image()
       image.decoding = 'async'
       image.onload = () => resolve(image)
-      image.onerror = () => reject(new Error(`Could not load ${source}`))
+      // A data URL can run to megabytes, so the message names only its start.
+      image.onerror = () => reject(new Error(`Could not load ${source.slice(0, 80)}`))
       image.src = source
     })
     imageCache.set(source, promise)
   }
   return promise
+}
+
+/** Loads every source, keyed by the source exactly as given; one that fails is left out (and logged). */
+export async function loadImages(sources: readonly string[]): Promise<ReadonlyMap<string, HTMLImageElement>> {
+  const results = await Promise.allSettled(sources.map(loadImage))
+  const images = new Map<string, HTMLImageElement>()
+  results.forEach((result, index) => {
+    const source = sources[index]!
+    if (result.status === 'fulfilled') {
+      images.set(source, result.value)
+    } else {
+      console.warn('lab.texture.imageFailed', { reason: String(result.reason) })
+    }
+  })
+  return images
 }
 
 /** Draws an image scaled to fit inside the box, centered. Pixel art stays sharp when `pixelated`. */

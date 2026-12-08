@@ -4,7 +4,10 @@
  */
 export interface Placeholder {
   readonly kind: 'placeholder'
-  /** What is needed, in words Jerry can act on ("your favorite verse"). Never shown on the site. */
+  /**
+   * What is needed, in words Jerry can act on ("your favorite verse"). Never shown on the site, and empty in
+   * production builds, which blank these notes (scripts/placeholderNotes.mjs) so they don't ship to visitors.
+   */
   readonly needed: string
 }
 

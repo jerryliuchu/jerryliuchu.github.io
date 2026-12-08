@@ -58,6 +58,8 @@ export const FAITH: Faith = {
   musicLine: "If I'm not exercising, I'm probably on a walk listening to Christian worship music.",
 }
 
+// The vault's message is an Easter egg for visitors who find all 8 data cores, not a secret: it ships in the lab's
+// JavaScript like the rest of the content, so anyone can read it there. Never put anything private in it.
 export const VAULT: Vault = {
   message: placeholder('a note or fun fact to hide in the vault for visitors who find all 8 data cores'),
 }

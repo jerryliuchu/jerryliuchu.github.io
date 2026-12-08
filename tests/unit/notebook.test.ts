@@ -2,31 +2,38 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   addAction,
   addPage,
-  canAddAction,
   canAddPage,
   canUndo,
   clearPage,
   currentPage,
   emptyNotebook,
-  isLanguageNotebook,
+  ERASER_WIDTH,
   MAX_ACTIONS_PER_PAGE,
   MAX_PAGES,
+  MAX_POINTS_PER_STROKE,
+  MAX_TEXT_LENGTH,
+  PEN_WIDTH,
   pageIsBlank,
+  penWidth,
   readNotebook,
+  repairNotebook,
   saveNotebook,
   setText,
   showsLegacyDrawing,
+  splitStroke,
   turnTo,
   undo,
   visibleActions,
   type EraserStroke,
   type LanguageNotebook,
+  type NotebookRepair,
   type PenStroke,
 } from '../../src/lab/notebook'
 
 const PEN: PenStroke = { tool: 'pen', color: '#1b2a3a', points: [10, 10, 6.5, 40, 12, 6.5] }
 const ERASER: EraserStroke = { tool: 'eraser', points: [20, 10, 30] }
-const LEGACY_PNG = 'data:image/png;base64,iVBORw0KGgo='
+/** A real 1×1 PNG, the kind of data URL the first version stored. */
+const LEGACY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
 /** A localStorage stand-in; `failWrites` makes every setItem throw, like a full quota. */
 function stubStorage({ failWrites = false } = {}) {
@@ -100,11 +107,9 @@ describe('notebook pages', () => {
 
   it(`refuses strokes past ${MAX_ACTIONS_PER_PAGE} on one page, but still clears it and takes strokes again after`, () => {
     const full: LanguageNotebook = { pages: [{ actions: Array.from({ length: MAX_ACTIONS_PER_PAGE }, () => PEN), text: '', legacyDrawing: null }], currentPage: 0 }
-    expect(canAddAction(full)).toBe(false)
     expect(addAction(full, PEN)).toBe(full)
     const cleared = clearPage(full)
     expect(pageIsBlank(currentPage(cleared))).toBe(true)
-    expect(canAddAction(cleared)).toBe(true)
     expect(visibleActions(currentPage(addAction(cleared, ERASER)))).toEqual([ERASER])
   })
 
@@ -113,6 +118,43 @@ describe('notebook pages', () => {
     notebook = clearPage(addAction(notebook, ERASER))
     expect(currentPage(notebook).actions).toEqual([ERASER, { tool: 'clear' }])
     expect(visibleActions(currentPage(undo(notebook)))).toEqual([ERASER])
+  })
+
+  it(`stores a line longer than ${MAX_POINTS_PER_STROKE} points as strokes that join end to end`, () => {
+    const pointCount = MAX_POINTS_PER_STROKE * 2 + 500
+    const long: PenStroke = { tool: 'pen', color: '#1f6fd1', points: Array.from({ length: pointCount * 3 }, (_, index) => (index % 3 === 2 ? 6.5 : index)) }
+    const actions = visibleActions(currentPage(addAction(emptyNotebook(), long)))
+    const pieces = actions.filter((action): action is PenStroke => action.tool === 'pen')
+    expect(actions).toHaveLength(3)
+    expect(pieces).toHaveLength(3)
+    expect(pieces.every((piece) => piece.points.length / 3 <= MAX_POINTS_PER_STROKE && piece.color === long.color)).toBe(true)
+    // Each piece starts where the one before it ends, so together they are exactly the drawn line.
+    const rejoined = pieces.flatMap((piece, index) => (index === 0 ? piece.points : piece.points.slice(3)))
+    expect(rejoined).toEqual(long.points)
+    expect(splitStroke(PEN)).toEqual([PEN])
+  })
+
+  it('adds a split line only if all of it fits on the page, so a stroke is never cut short', () => {
+    const almostFull: LanguageNotebook = { pages: [{ actions: Array.from({ length: MAX_ACTIONS_PER_PAGE - 1 }, () => PEN), text: '', legacyDrawing: null }], currentPage: 0 }
+    const twoPieces: EraserStroke = { tool: 'eraser', points: Array.from({ length: (MAX_POINTS_PER_STROKE + 1) * 3 }, () => 30) }
+    expect(addAction(almostFull, twoPieces)).toBe(almostFull)
+    expect(visibleActions(currentPage(addAction(almostFull, ERASER)))).toHaveLength(MAX_ACTIONS_PER_PAGE)
+  })
+
+  it(`keeps typed text to ${MAX_TEXT_LENGTH} characters a page, without splitting a character in two`, () => {
+    expect(currentPage(setText(emptyNotebook(), 'あ'.repeat(MAX_TEXT_LENGTH + 50))).text).toBe('あ'.repeat(MAX_TEXT_LENGTH))
+    // An emoji is two code units; cutting between them would leave half a character.
+    const emojiAtTheCut = `${'a'.repeat(MAX_TEXT_LENGTH - 1)}😀`
+    expect(currentPage(setText(emptyNotebook(), emojiAtTheCut)).text).toBe('a'.repeat(MAX_TEXT_LENGTH - 1))
+    expect(currentPage(setText(emptyNotebook(), 'friend')).text).toBe('friend')
+  })
+
+  it('draws pen strokes between the thinnest and widest pen as pressure goes from 0 to 1', () => {
+    expect(penWidth(0)).toBe(PEN_WIDTH.min)
+    expect(penWidth(0.5)).toBe(6.5)
+    expect(penWidth(1)).toBe(PEN_WIDTH.max)
+    expect(penWidth(7)).toBe(PEN_WIDTH.max)
+    expect(ERASER_WIDTH).toBeGreaterThan(PEN_WIDTH.max)
   })
 
   it('shows a first-version drawing until the page is cleared, and an undo of that clear brings it back', () => {
@@ -128,16 +170,24 @@ describe('notebook pages', () => {
 })
 
 describe('stored notebooks', () => {
-  it('accepts well-formed notebooks and rejects damaged ones', () => {
-    expect(isLanguageNotebook(addAction(emptyNotebook(), PEN))).toBe(true)
-    expect(isLanguageNotebook({ pages: [], currentPage: 0 })).toBe(false)
-    expect(isLanguageNotebook({ ...emptyNotebook(), currentPage: 1 })).toBe(false)
-    expect(isLanguageNotebook({ pages: [{ actions: [{ tool: 'pen', color: '#000', points: [1, 2] }], text: '', legacyDrawing: null }], currentPage: 0 })).toBe(false)
-    expect(isLanguageNotebook({ pages: [{ actions: [{ tool: 'marker', points: [1, 2, 3] }], text: '', legacyDrawing: null }], currentPage: 0 })).toBe(false)
-    expect(isLanguageNotebook({ pages: [{ actions: [{ tool: 'eraser', points: [1, Number.NaN, 3] }], text: '', legacyDrawing: null }], currentPage: 0 })).toBe(false)
+  it('keeps well-formed notebooks as they are and drops only the damaged strokes of others', () => {
+    const wellFormed = addAction(emptyNotebook(), PEN)
+    const repairs: NotebookRepair[] = []
+    expect(repairNotebook(wellFormed, repairs)).toEqual(wellFormed)
+    expect(repairs).toEqual([])
+    expect(repairNotebook({ pages: [], currentPage: 0 })).toBeNull()
+    expect(repairNotebook({ ...emptyNotebook(), currentPage: 1 })).toEqual(emptyNotebook())
+    const withDamagedStroke = (damaged: unknown) => ({ pages: [{ actions: [PEN, damaged, ERASER], text: '', legacyDrawing: null }], currentPage: 0 })
+    const strokesKept = (damaged: unknown) => visibleActions(currentPage(repairNotebook(withDamagedStroke(damaged))!))
+    expect(strokesKept({ tool: 'pen', color: '#000000', points: [1, 2] })).toEqual([PEN, ERASER])
+    expect(strokesKept({ tool: 'marker', points: [1, 2, 3] })).toEqual([PEN, ERASER])
+    expect(strokesKept({ tool: 'eraser', points: [1, Number.NaN, 3] })).toEqual([PEN, ERASER])
+    // A coordinate that was NaN is stored by JSON.stringify as null.
+    expect(strokesKept({ tool: 'eraser', points: [1, null, 3] })).toEqual([PEN, ERASER])
     // A zero or negative width can't be drawn (a dot's radius would be negative and throw).
-    expect(isLanguageNotebook({ pages: [{ actions: [{ tool: 'pen', color: '#000', points: [1, 2, -4] }], text: '', legacyDrawing: null }], currentPage: 0 })).toBe(false)
-    expect(isLanguageNotebook('not a notebook')).toBe(false)
+    expect(strokesKept({ tool: 'pen', color: '#000000', points: [1, 2, -4] })).toEqual([PEN, ERASER])
+    expect(strokesKept('not a stroke')).toEqual([PEN, ERASER])
+    expect(repairNotebook('not a notebook')).toBeNull()
   })
 
   it('moves a first-version page into the new format and removes the old entry once saved', () => {
@@ -146,7 +196,7 @@ describe('stored notebooks', () => {
     const notebook = readNotebook('Japanese')
     expect(notebook.pages).toEqual([{ actions: [], text: 'ともだち', legacyDrawing: LEGACY_PNG }])
     expect(values.has('jerry-lab:notebook:Japanese')).toBe(false)
-    expect(isLanguageNotebook(JSON.parse(values.get('jerry-lab:notebook:v2:Japanese')!))).toBe(true)
+    expect(JSON.parse(values.get('jerry-lab:notebook:v2:Japanese')!)).toEqual({ pages: [{ actions: [], text: 'ともだち', legacyDrawing: LEGACY_PNG }], currentPage: 0 })
   })
 
   it('keeps the first-version entry when the new one cannot be saved', () => {
