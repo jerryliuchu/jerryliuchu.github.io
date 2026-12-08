@@ -6,6 +6,9 @@ import type { WorldBuilder } from './builder'
  * All coordinates are in the builder's current frame.
  */
 
+/** How thick `wallBetween` makes a wall unless told otherwise. */
+export const WALL_THICKNESS = 0.3
+
 export interface WallOptions {
   height: number
   thickness?: number
@@ -26,7 +29,7 @@ export interface WallOptions {
  * right and their fronts face inside.
  */
 export function wallBetween(builder: WorldBuilder, x1: number, z1: number, x2: number, z2: number, options: WallOptions): void {
-  const { height, thickness = 0.3, baseY = 0, sides = 'both', accentHeight = 2.4, seamSpacing = 2, collide = true } = options
+  const { height, thickness = WALL_THICKNESS, baseY = 0, sides = 'both', accentHeight = 2.4, seamSpacing = 2, collide = true } = options
   const dx = x2 - x1
   const dz = z2 - z1
   const length = Math.hypot(dx, dz)

@@ -206,10 +206,16 @@ function furnishHobbies(builder: WorldBuilder): void {
   builder.box([nx - 0.25, 1.05, nz + 0.65], [0.04, 0.5, 0.04], { color: builder.palette.trim, collide: false })
   builder.box([nx - 0.1, 1.3, nz + 0.65], [0.3, 0.06, 0.2], { color: builder.palette.glowGold, kind: 'glow' })
 
-  // Plaque stands for each station (the plaque faces are in StationPlaque.tsx).
+  // Plaque stands for each station (the plaque faces are in StationPlaque.tsx). A stand's top is tucked under its
+  // plaque, so its collider runs on up to the ceiling and leaves no perch: one would put a visitor inside the plaque,
+  // and by the hoop it would lift a shooter a meter above the floor.
+  const postSize = 0.12
+  const postHeight = 1.1
+  const ceiling = WINGS.hobbies.height
   for (const plaque of Object.values(HOBBY_PLACES.plaques)) {
     const [px, , pz] = plaque.position
-    builder.box([px, 0.55, pz], [0.12, 1.1, 0.12], { color: builder.palette.trim, yaw: plaque.yaw })
+    builder.box([px, postHeight / 2, pz], [postSize, postHeight, postSize], { color: builder.palette.trim, collide: false, yaw: plaque.yaw })
+    builder.collider([px, ceiling / 2, pz], [postSize, ceiling, postSize], { yaw: plaque.yaw })
     builder.box([px, 0.02, pz], [0.5, 0.04, 0.5], { color: builder.palette.trimDark, collide: false, yaw: plaque.yaw })
   }
   const [sx, sy, sz] = HOBBY_PLACES.introSign.position
@@ -219,14 +225,13 @@ function furnishHobbies(builder: WorldBuilder): void {
 
 function furnishAbout(builder: WorldBuilder): void {
   const accent = WINGS.about.color
-  // A rug and the desk with its chair.
+  // A rug and the desk with its chair. The chair's seat and back are its colliders, so a jump onto it lands on the seat.
   builder.box([0, 0.008, -34.5], [7, 0.016, 5], { color: '#c9b6a2', collide: false })
   desk(builder, ABOUT_PLACES.desk.position, [3, 0.78, 1.2], { color: builder.palette.wood })
   builder.box([0.75, 0.84, -36.45], [0.25, 0.1, 0.2], { color: builder.palette.trim, collide: false })
-  builder.box([0, 0.5, -37.3], [0.6, 0.1, 0.6], { color: builder.palette.rubber, collide: false })
-  builder.box([0, 0.95, -37.58], [0.6, 0.8, 0.1], { color: builder.palette.rubber, collide: false })
+  builder.box([0, 0.5, -37.3], [0.6, 0.1, 0.6], { color: builder.palette.rubber })
+  builder.box([0, 0.95, -37.58], [0.6, 0.8, 0.1], { color: builder.palette.rubber })
   builder.cylinder([0, 0, -37.3], 0.05, 0.45, { color: builder.palette.metal, segments: 6 })
-  builder.collider([0, 0.5, -37.35], [0.7, 1, 0.7])
   const [fx, fy, fz] = ABOUT_PLACES.photo.position
   const [fw, fh] = ABOUT_PLACES.photo.size
   builder.box([fx, fy, fz - 0.05], [fw + 0.24, fh + 0.24, 0.08], { color: builder.palette.wood, collide: false })
