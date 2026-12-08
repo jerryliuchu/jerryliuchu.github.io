@@ -206,8 +206,9 @@ function buildCatwalk(builder: WorldBuilder): void {
         color: builder.palette.metalDark,
         collide: false,
       })
-      // Taller than it looks, so nobody falls (or jumps) off the catwalk by accident.
-      builder.collider([0, HUB.catwalkTop + 1.2, z], [railingWidth, 2.4, 0.2])
+      // Taller than it looks, so nobody falls (or jumps) off the catwalk by accident. It runs up to the ceiling, so it
+      // has no top to stand on: a top above the glass would hold the player up in mid-air.
+      builder.collider([0, (HUB.catwalkTop + HUB.height) / 2, z], [railingWidth, HUB.height - HUB.catwalkTop, 0.2])
     })
   }
 }
