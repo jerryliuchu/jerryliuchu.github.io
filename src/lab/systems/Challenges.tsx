@@ -1,17 +1,19 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, MeshBasicMaterial, type Group, type Mesh } from 'three'
-import { useGameStore } from '../../state/gameStore'
-import { DATA_CORE_IDS, type DataCoreId, type RecordId, type ZoneId } from '../../state/ids'
+import { useGameStore, type RecordResult } from '../../state/gameStore'
+import { allCoresFound, countFoundCores, DATA_CORE_IDS, type DataCoreId, type RecordId, type ZoneId } from '../../state/ids'
+import { isTampered } from '../../state/integrity'
 import { sound } from '../audio/sound'
-import { DEG, toWorld, wingFrame, type Vec3Tuple } from '../layout'
+import { DEG, wingFrame, type Vec3Tuple } from '../layout'
+import type { PlayerController, Vec3 } from '../physics/playerController'
 import {
   ABOUT_PLACES,
   ATRIUM_CORE,
-  CATWALK_COURSE,
   EDUCATION_PLACES,
   HOBBY_PLACES,
   inWing,
+  LAP_RING_RADIUS,
   LAP_RINGS,
   MAINTENANCE_COURSE,
   PROJECT_PLACES,
@@ -19,11 +21,12 @@ import {
   WORK_PLACES,
 } from '../placements'
 import { placePlayer, runtime } from '../runtime'
-import { formatSeconds } from '../ui/records'
-import { FOAM_TAG, PAD_TAG, type CourseId } from '../world/courses'
+import { formatSeconds, RECORD_NAMES } from '../ui/records'
+import { COURSE_IDS, coursePadBox, type CourseId } from '../world/courses'
 import { SHARED_COLORS } from '../world/palette'
 import { ZoneGroup } from '../world/StaticWorld'
 import { glowMaterial } from '../exhibits/common'
+import { CourseTimer, LapTimer, type CourseEvent, type LapEvent, type TimedCourse } from './courseTiming'
 
 interface CoreSpot {
   id: DataCoreId
@@ -45,6 +48,23 @@ export const CORE_SPOTS: CoreSpot[] = [
 ]
 
 const PICKUP_DISTANCE = 1.1
+/** The point that picks a core up sits this far above the feet, about chest height. */
+const PICKUP_HEIGHT = 0.9
+/**
+ * Every touch core floats above something to climb (a rack, a shelf, a cabinet, the catwalk, a course's last
+ * platform) and is picked up from up there: the feet must be at most this far below the core. A jump from the floor
+ * beside the furniture peaks about 1.09 m up, below the limit of every core.
+ */
+const MAX_FEET_BELOW_CORE = 1.0
+
+/** Whether a player whose feet are at `feet` picks up the core at `core`. */
+export function reachesCore(feet: Vec3, core: Vec3Tuple): boolean {
+  const [x, y, z] = core
+  if (feet.y < y - MAX_FEET_BELOW_CORE) {
+    return false
+  }
+  return Math.hypot(feet.x - x, feet.y + PICKUP_HEIGHT - y, feet.z - z) < PICKUP_DISTANCE
+}
 
 /** The eight hidden data cores. Finding all of them opens the vault. */
 export function DataCores() {
@@ -77,8 +97,7 @@ function DataCore({ spot }: { spot: CoreSpot }) {
     if (!spot.touchToCollect || player === null || useGameStore.getState().phase !== 'playing') {
       return
     }
-    const distance = Math.hypot(player.position.x - spot.position[0], player.position.y + 0.9 - spot.position[1], player.position.z - spot.position[2])
-    if (distance < PICKUP_DISTANCE) {
+    if (reachesCore(player.position, spot.position)) {
       collectCore(spot.id)
     }
   })
@@ -100,92 +119,176 @@ function DataCore({ spot }: { spot: CoreSpot }) {
   )
 }
 
-export function collectCore(id: DataCoreId): void {
+/**
+ * Adds a data core to the visitor's finds and announces it: the one place that tells them how many they have and that
+ * the vault is open. `foundMessage` replaces "Data core found" for a core found some other way (the climbing wall's).
+ * Returns whether this call found it, false if it was already found.
+ */
+export function collectCore(id: DataCoreId, foundMessage = 'Data core found'): boolean {
   const store = useGameStore.getState()
   if (!store.collect(id)) {
-    return
+    return false
   }
-  const count = useGameStore.getState().collected.length
+  const collected = useGameStore.getState().collected
+  const found = countFoundCores(collected)
+  const vaultOpen = allCoresFound(collected)
+  console.info('lab.core.found', { id, found, vaultOpen })
   sound.play('chime')
-  if (count === DATA_CORE_IDS.length) {
-    store.toast(`All ${count} data cores found! The vault by the elevator is open.`, 'success')
+  if (vaultOpen) {
+    store.toast(`All ${DATA_CORE_IDS.length} data cores found! The vault by the elevator is open.`, 'success')
   } else {
-    store.toast(`Data core found (${count}/${DATA_CORE_IDS.length})`, 'success')
+    store.toast(`${foundMessage} (${found}/${DATA_CORE_IDS.length})`, 'success')
+  }
+  return true
+}
+
+/** " · new best!", nothing, or " · not counted" after a finished run, from what the store did with it. */
+function resultSuffix(result: RecordResult): string {
+  if (!result.accepted) {
+    return ' · not counted'
+  }
+  return result.isNewBest ? ' · new best!' : ''
+}
+
+/**
+ * Keeps one step listener on the lab's player, made by `createListener`. It attaches on the first frame (and again if
+ * the player is ever replaced). The timers live only inside the listeners, outside React state, so nothing a page
+ * script can reach through the component tree holds a run's start or its clock.
+ */
+class StepWatch {
+  private player: PlayerController | null = null
+  private unsubscribe: (() => void) | null = null
+
+  constructor(
+    private readonly area: string,
+    private readonly createListener: (player: PlayerController) => () => void,
+  ) {}
+
+  follow(player: PlayerController | null): void {
+    if (player === this.player) {
+      return
+    }
+    this.stop()
+    if (player === null) {
+      return
+    }
+    this.player = player
+    const listener = this.createListener(player)
+    let reported = false
+    // The listener runs inside the physics loop; an error in it must not stop the player from moving.
+    this.unsubscribe = player.addStepListener(() => {
+      try {
+        listener()
+      } catch (error) {
+        if (!reported) {
+          reported = true
+          console.error(`lab.${this.area}.stepFailed`, { error })
+        }
+      }
+    })
+  }
+
+  stop(): void {
+    this.unsubscribe?.()
+    this.unsubscribe = null
+    this.player = null
   }
 }
 
 // ── Parkour courses ───────────────────────────────────────────────────────────────────────────────────────────
 
-const COURSES: { id: CourseId; record: RecordId; name: string; startPad: Vec3Tuple }[] = [
-  { id: 'catwalks', record: 'course:catwalks', name: 'Catwalk run', startPad: CATWALK_COURSE.start.position },
-  { id: 'training', record: 'course:training', name: 'Training course', startPad: toWorld(wingFrame('hobbies'), TRAINING_COURSE.start.position) },
-  { id: 'maintenance', record: 'course:maintenance', name: 'Maintenance run', startPad: MAINTENANCE_COURSE.start.position },
-]
-const MAX_RUN_SECONDS = 180
-/** Time allowed between leaving the start pad and leaving the floor, before touching the floor ends a run. */
-const FLOOR_GRACE_SECONDS = 1.6
+const COURSE_RECORD: Record<CourseId, RecordId> = {
+  catwalks: 'course:catwalks',
+  training: 'course:training',
+  maintenance: 'course:maintenance',
+}
 
-/** Starts a course timer when the player leaves its start pad, and stops it on the finish pad (or on a fall). */
-export function CourseSystem() {
-  const state = useRef({ armed: null as CourseId | null, run: null as { course: CourseId; startedAt: number } | null })
-  useFrame(() => {
-    const player = runtime.player
+/** The courses' pads, copied from the course layout when this module loads, out of reach of anything that edits colliders. */
+const TIMED_COURSES: readonly TimedCourse[] = Object.freeze(
+  COURSE_IDS.map((id) => Object.freeze({ id, startPad: coursePadBox(id, 'start'), finishPad: coursePadBox(id, 'finish') })),
+)
+
+const courseWatch = new StepWatch('course', (player) => {
+  const timer = new CourseTimer(player, TIMED_COURSES)
+  return () => {
     const store = useGameStore.getState()
-    if (player === null || store.phase !== 'playing') {
+    if (store.phase !== 'playing') {
       return
     }
-    const tag = player.grounded ? player.groundTag : null
-    const onStart = COURSES.find((course) => tag === PAD_TAG.start(course.id))
-    const current = state.current
-    if (onStart !== undefined) {
-      if (current.run !== null) {
-        current.run = null
-        store.setCourseRun(null)
-      }
-      if (current.armed !== onStart.id) {
-        current.armed = onStart.id
-        store.toast(`${onStart.name}: leave the pad to start the clock.`)
-        sound.play('beep')
-      }
-      return
+    const event = timer.step({ shoesOn: store.shoesOn, tampered: isTampered() })
+    if (event !== null) {
+      announceCourseEvent(event)
     }
-    if (current.armed !== null && current.run === null) {
-      const course = COURSES.find((candidate) => candidate.id === current.armed)!
-      current.run = { course: course.id, startedAt: runtime.time }
-      current.armed = null
-      store.setCourseRun({ courseId: course.record, startedAt: runtime.time })
-      sound.play('beep', { pitch: 1.5 })
-    }
-    const run = current.run
-    if (run === null) {
-      return
-    }
-    const course = COURSES.find((candidate) => candidate.id === run.course)!
-    const elapsed = runtime.time - run.startedAt
-    if (tag === PAD_TAG.finish(course.id)) {
-      current.run = null
-      store.setCourseRun(null)
-      const result = store.recordResult(course.record, elapsed)
-      sound.play('success')
-      store.toast(`${course.name}: ${formatSeconds(elapsed)}${result.isNewBest ? ' · new best!' : ''}`, 'success')
-      return
-    }
-    const fellOnFoam = tag === FOAM_TAG
-    const fellToFloor = player.grounded && player.position.y < 0.05 && elapsed > FLOOR_GRACE_SECONDS
-    if (fellOnFoam || fellToFloor || elapsed > MAX_RUN_SECONDS) {
-      current.run = null
-      store.setCourseRun(null)
-      if (elapsed <= MAX_RUN_SECONDS) {
-        sound.play('fail')
-        store.toast(`${course.name}: off the course! Back to the start pad to try again.`)
-      }
-      if (fellOnFoam && course.id === 'training') {
-        const [x, y, z] = course.startPad
-        placePlayer({ position: [x, y + 0.1, z], yaw: wingFrame('hobbies').yaw + 30 * DEG, pitch: 0 })
-      }
-    }
-  })
+  }
+})
+
+/**
+ * Times the parkour courses, step by step: standing on a start pad arms its course, leaving the pad starts the clock,
+ * and standing on the finish pad stops it. Touching the foam or the floor ends a run.
+ */
+export function CourseSystem() {
+  useFrame(() => courseWatch.follow(runtime.player))
+  useEffect(() => () => courseWatch.stop(), [])
   return null
+}
+
+const VOIDED_COURSE_MESSAGES: Record<Extract<CourseEvent, { kind: 'voided' }>['reason'], (name: string) => string> = {
+  teleport: (name) => `${name} cancelled: traveling stops the clock.`,
+  shoes: (name) => `${name}: not timed with the running shoes on.`,
+  tampered: (name) => `${name}: not timed on this visit.`,
+}
+
+function announceCourseEvent(event: CourseEvent): void {
+  console.info(`lab.course.${event.kind}`, event)
+  const store = useGameStore.getState()
+  const record = COURSE_RECORD[event.course]
+  const name = RECORD_NAMES[record]
+  switch (event.kind) {
+    case 'armed':
+      store.setCourseRun(null)
+      if (store.shoesOn) {
+        store.setShoesOn(false)
+        store.toast("Shoes off for the course: they're for the atrium lap.")
+      }
+      store.toast(`${name}: leave the pad to start the clock.`)
+      sound.play('beep')
+      return
+    case 'disarmed':
+      return
+    case 'started':
+      // The HUD's clock runs on frame time; dating it back by the settling steps keeps it in line with the run's time.
+      store.setCourseRun({ courseId: record, startedAt: runtime.time - event.seconds })
+      sound.play('beep', { pitch: 1.5 })
+      return
+    case 'finished': {
+      store.setCourseRun(null)
+      const result = store.recordResult(record, event.seconds)
+      sound.play('success')
+      store.toast(`${name}: ${formatSeconds(event.seconds)}${resultSuffix(result)}`, 'success')
+      return
+    }
+    case 'failed':
+      store.setCourseRun(null)
+      sound.play('fail')
+      store.toast(`${name}: off the course! Back to the start pad to try again.`)
+      if (event.reason === 'foam' && event.course === 'training') {
+        returnToTrainingStart()
+      }
+      return
+    case 'expired':
+      store.setCourseRun(null)
+      return
+    case 'voided':
+      store.setCourseRun(null)
+      store.toast(VOIDED_COURSE_MESSAGES[event.reason](name))
+      return
+  }
+}
+
+/** After a fall into the foam pit, back onto the training course's start pad, facing the first platform. */
+function returnToTrainingStart(): void {
+  const pad = coursePadBox('training', 'start')
+  placePlayer({ position: [pad.cx, pad.top, pad.cz], yaw: wingFrame('hobbies').yaw + 30 * DEG, pitch: 0 })
 }
 
 // ── Running-shoes lap ─────────────────────────────────────────────────────────────────────────────────────────
@@ -216,51 +319,62 @@ function LapRing({ position, yaw, isNext, isStart }: { position: Vec3Tuple; yaw:
   })
   return (
     <mesh ref={mesh} position={position} rotation-y={yaw} material={glowMaterial(isNext ? SHARED_COLORS.glowGold : isStart ? '#ffffff' : SHARED_COLORS.glowCyan)}>
-      <torusGeometry args={[1.25, isNext ? 0.07 : 0.04, 6, 32]} />
+      <torusGeometry args={[LAP_RING_RADIUS, isNext ? 0.07 : 0.04, 6, 32]} />
     </mesh>
   )
 }
 
-function LapSystem() {
-  const inside = useRef<number | null>(null)
-  useFrame(() => {
-    const player = runtime.player
+const lapWatch = new StepWatch('lap', (player) => {
+  const timer = new LapTimer(player)
+  return () => {
     const store = useGameStore.getState()
-    const lap = store.lap
-    if (player === null || lap === null) {
+    if (store.phase !== 'playing' || !store.shoesOn) {
       return
     }
-    let current: number | null = null
-    LAP_RINGS.forEach((ring, index) => {
-      const angle = ring.angle * DEG
-      const dx = player.position.x - ring.position[0]
-      const dz = player.position.z - ring.position[2]
-      const along = dx * Math.cos(angle) + dz * Math.sin(angle)
-      const radial = dx * Math.sin(angle) - dz * Math.cos(angle)
-      if (Math.abs(along) < 0.7 && Math.abs(radial) < 1.3 && player.position.y < 2.6) {
-        current = index
-      }
-    })
-    const entered = current !== null && current !== inside.current
-    inside.current = current
-    if (!entered || current !== lap.nextCheckpoint) {
-      return
+    const event = timer.step(isTampered())
+    if (event !== null) {
+      announceLapEvent(event)
     }
-    const ring: number = current
-    if (ring === 0) {
-      if (lap.startedAt !== null) {
-        const seconds = runtime.time - lap.startedAt
-        const result = store.recordResult('lap', seconds)
-        sound.play('success')
-        store.toast(`Lap: ${formatSeconds(seconds)}${result.isNewBest ? ' · new best!' : ''}`, 'success')
-      } else {
-        sound.play('beep', { pitch: 1.5 })
-      }
+  }
+})
+
+/** Times laps while the shoes are on (LapRings mounts it), step by step; a fresh lap starts with every mount. */
+export function LapSystem() {
+  useFrame(() => lapWatch.follow(runtime.player))
+  useEffect(() => () => lapWatch.stop(), [])
+  return null
+}
+
+const VOIDED_LAP_MESSAGES: Record<Extract<LapEvent, { kind: 'voided' }>['reason'], string> = {
+  teleport: 'Lap cancelled: traveling stops the clock.',
+  tampered: 'Lap not timed on this visit.',
+}
+
+function announceLapEvent(event: LapEvent): void {
+  console.info(`lab.lap.${event.kind}`, event)
+  const store = useGameStore.getState()
+  switch (event.kind) {
+    case 'started':
+      sound.play('beep', { pitch: 1.5 })
+      store.setLap({ nextCheckpoint: 1, startedAt: runtime.time })
+      return
+    case 'passed':
+      sound.play('beep')
+      store.setLap({ nextCheckpoint: event.next, startedAt: store.lap?.startedAt ?? runtime.time })
+      return
+    case 'finished': {
+      const result = store.recordResult('lap', event.seconds)
+      sound.play('success')
+      store.toast(`Lap: ${formatSeconds(event.seconds)}${resultSuffix(result)}`, 'success')
       store.setLap({ nextCheckpoint: 1, startedAt: runtime.time })
       return
     }
-    sound.play('beep')
-    store.setLap({ nextCheckpoint: (ring + 1) % LAP_RINGS.length, startedAt: lap.startedAt })
-  })
-  return null
+    case 'wrongWay':
+      store.toast('Wrong way! Turn around for the next ring.')
+      return
+    case 'voided':
+      store.setLap({ nextCheckpoint: 0, startedAt: null })
+      store.toast(VOIDED_LAP_MESSAGES[event.reason])
+      return
+  }
 }

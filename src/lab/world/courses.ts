@@ -1,4 +1,5 @@
-import { DEG, HUB, wingFrame, type Vec3Tuple } from '../layout'
+import { DEG, HUB, toWorld, wingFrame, type Frame, type Vec3Tuple } from '../layout'
+import { makeBoxCollider, type BoxCollider } from '../physics/colliders'
 import { CATWALK_COURSE, MAINTENANCE_COURSE, TRAINING_COURSE } from '../placements'
 import type { WorldBuilder } from './builder'
 import { crate } from './kit'
@@ -14,7 +15,68 @@ export const PAD_TAG = {
 }
 export const FOAM_TAG = 'foam'
 
-export type CourseId = 'catwalks' | 'training' | 'maintenance'
+export const COURSE_IDS = ['catwalks', 'training', 'maintenance'] as const
+export type CourseId = (typeof COURSE_IDS)[number]
+export type PadEnd = keyof typeof PAD_TAG
+
+/** A square pad, by the center of the surface it rests on (the floor or a platform's top) in its course's frame. */
+interface PadPlacement {
+  position: Vec3Tuple
+  size: number
+}
+
+interface CoursePads {
+  /** The frame the course is built in. */
+  frame: Frame
+  start: PadPlacement
+  finish: PadPlacement
+}
+
+const WORLD_FRAME: Frame = { origin: [0, 0, 0], yaw: 0 }
+
+/** A finish pad sits on top of a course's last platform, 0.1 m in from its edges. */
+function finishPadOn<Platform extends { size: readonly [number, number]; top: number }>(
+  platforms: readonly Platform[],
+  centerOf: (platform: Platform) => Vec3Tuple,
+): PadPlacement {
+  const last = platforms.at(-1)
+  if (last === undefined) {
+    throw new Error('a course needs at least one platform for its finish pad')
+  }
+  const [x, , z] = centerOf(last)
+  return { position: [x, last.top, z], size: Math.min(...last.size) - 0.2 }
+}
+
+/** Where every course's pads are: the lab builds their colliders from these, and CourseSystem checks the player against them. */
+const COURSE_PADS: Record<CourseId, CoursePads> = {
+  catwalks: { frame: WORLD_FRAME, start: CATWALK_COURSE.start, finish: CATWALK_COURSE.finish },
+  maintenance: {
+    frame: WORLD_FRAME,
+    start: MAINTENANCE_COURSE.start,
+    finish: finishPadOn(MAINTENANCE_COURSE.platforms, (platform) => platform.at),
+  },
+  training: {
+    frame: wingFrame('hobbies'),
+    start: TRAINING_COURSE.start,
+    finish: finishPadOn(TRAINING_COURSE.platforms, (platform) => platform.position),
+  },
+}
+
+/** A pad's collider is this thick; the player stands on its top. */
+const PAD_THICKNESS = 0.06
+
+/**
+ * A course pad's collider in world space, tagged like the one the lab builds. A fresh, frozen box on every call, so a
+ * caller can keep its own copy that nothing else can reach or change.
+ */
+export function coursePadBox(course: CourseId, end: PadEnd): BoxCollider {
+  const { frame } = COURSE_PADS[course]
+  const { position, size } = COURSE_PADS[course][end]
+  const [x, y, z] = position
+  return Object.freeze(
+    makeBoxCollider({ center: toWorld(frame, [x, y + PAD_THICKNESS / 2, z]), size: [size, PAD_THICKNESS, size], yaw: frame.yaw, tag: PAD_TAG[end](course) }),
+  )
+}
 
 export function buildCourses(builder: WorldBuilder): void {
   buildCatwalkCourse(builder)
@@ -25,10 +87,11 @@ export function buildCourses(builder: WorldBuilder): void {
 /** Glowing border width on a start or finish pad. */
 const PAD_EDGE = 0.1
 
-function pad(builder: WorldBuilder, center: Vec3Tuple, size: number, tag: string, color: string): void {
-  const [x, y, z] = center
+function pad(builder: WorldBuilder, placement: PadPlacement, tag: string, color: string): void {
+  const { position, size } = placement
+  const [x, y, z] = position
   builder.box([x, y + 0.015, z], [size + 0.16, 0.03, size + 0.16], { color: builder.palette.trimDark, collide: false })
-  builder.box([x, y + 0.03, z], [size, 0.06, size], { color: builder.palette.panelAlt, collide: false })
+  builder.box([x, y + PAD_THICKNESS / 2, z], [size, PAD_THICKNESS, size], { color: builder.palette.panelAlt, collide: false })
   // A glowing border in the course's color marks the pad; a fully glowing pad washes out the view when you stand on it.
   const inset = size / 2 - PAD_EDGE / 2 - 0.05
   const edgeLength = size - 0.1
@@ -36,7 +99,7 @@ function pad(builder: WorldBuilder, center: Vec3Tuple, size: number, tag: string
     builder.box([x + side * inset, y + 0.062, z], [PAD_EDGE, 0.01, edgeLength], { color, kind: 'glow', collide: false })
     builder.box([x, y + 0.062, z + side * inset], [edgeLength, 0.01, PAD_EDGE], { color, kind: 'glow', collide: false })
   }
-  builder.collider([x, y + 0.03, z], [size, 0.06, size], { tag })
+  builder.collider([x, y + PAD_THICKNESS / 2, z], [size, PAD_THICKNESS, size], { tag })
 }
 
 /** A platform on a post: a slab whose top is at `top`, standing on the floor. */
@@ -49,7 +112,7 @@ function postPlatform(builder: WorldBuilder, at: Vec3Tuple, size: [number, numbe
 }
 
 /** A platform hanging from the ceiling on two cables. */
-function hangingPlatform(builder: WorldBuilder, at: Vec3Tuple, size: [number, number], top: number, yaw: number): void {
+function hangingPlatform(builder: WorldBuilder, at: Vec3Tuple, size: readonly [number, number], top: number, yaw: number): void {
   const slab = 0.28
   builder.box([at[0], top - slab / 2, at[2]], [size[0], slab, size[1]], { color: builder.palette.metal, yaw })
   builder.box([at[0], top - slab - 0.02, at[2]], [size[0] + 0.02, 0.04, size[1] + 0.02], { color: builder.palette.glowGold, kind: 'glow', yaw })
@@ -68,7 +131,8 @@ function hangingPlatform(builder: WorldBuilder, at: Vec3Tuple, size: [number, nu
 
 function buildCatwalkCourse(builder: WorldBuilder): void {
   const course = CATWALK_COURSE
-  pad(builder, course.start.position, course.start.size, PAD_TAG.start('catwalks'), builder.palette.glowCyan)
+  const pads = COURSE_PADS.catwalks
+  pad(builder, pads.start, PAD_TAG.start('catwalks'), builder.palette.glowCyan)
   course.steps.forEach((step, index) => {
     const angle = Math.atan2(step.at[0], -step.at[2]) / DEG
     const yaw = -angle * DEG
@@ -78,20 +142,16 @@ function buildCatwalkCourse(builder: WorldBuilder): void {
       postPlatform(builder, step.at, [step.size, step.size], step.top, yaw)
     }
   })
-  pad(builder, course.finish.position, course.finish.size, PAD_TAG.finish('catwalks'), builder.palette.glowGold)
+  pad(builder, pads.finish, PAD_TAG.finish('catwalks'), builder.palette.glowGold)
 }
 
 function buildMaintenanceCourse(builder: WorldBuilder): void {
-  const course = MAINTENANCE_COURSE
-  pad(builder, course.start.position, course.start.size, PAD_TAG.start('maintenance'), builder.palette.glowCyan)
-  course.platforms.forEach((platform, index) => {
-    const isLast = index === course.platforms.length - 1
-    hangingPlatform(builder, platform.at, platform.size as [number, number], platform.top, platform.yaw)
-    if (isLast) {
-      const [x, , z] = platform.at
-      pad(builder, [x, platform.top, z], Math.min(...platform.size) - 0.2, PAD_TAG.finish('maintenance'), builder.palette.glowGold)
-    }
-  })
+  const pads = COURSE_PADS.maintenance
+  pad(builder, pads.start, PAD_TAG.start('maintenance'), builder.palette.glowCyan)
+  for (const platform of MAINTENANCE_COURSE.platforms) {
+    hangingPlatform(builder, platform.at, platform.size, platform.top, platform.yaw)
+  }
+  pad(builder, pads.finish, PAD_TAG.finish('maintenance'), builder.palette.glowGold)
 }
 
 function buildTrainingCourse(builder: WorldBuilder): void {
@@ -122,12 +182,10 @@ function buildTrainingCourse(builder: WorldBuilder): void {
       })
     }
   }
-  pad(builder, course.start.position, course.start.size, PAD_TAG.start('training'), builder.palette.glowCyan)
-  course.platforms.forEach((platform, index) => {
+  const pads = COURSE_PADS.training
+  pad(builder, pads.start, PAD_TAG.start('training'), builder.palette.glowCyan)
+  for (const platform of course.platforms) {
     postPlatform(builder, platform.position, platform.size, platform.top, 0)
-    if (index === course.platforms.length - 1) {
-      const [x, , z] = platform.position
-      pad(builder, [x, platform.top, z], Math.min(...platform.size) - 0.2, PAD_TAG.finish('training'), builder.palette.glowGold)
-    }
-  })
+  }
+  pad(builder, pads.finish, PAD_TAG.finish('training'), builder.palette.glowGold)
 }
