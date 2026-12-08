@@ -3,6 +3,9 @@ import { useEffect, useRef } from 'react'
 import { Vector3, type PerspectiveCamera } from 'three'
 import { markFirstFrame } from '../../boot/fallback'
 import { useGameStore, type TravelRequest } from '../../state/gameStore'
+import { onTampered } from '../../state/integrity'
+import { ClockReferee } from '../anticheat/clockReferee'
+import { MovementReferee } from '../anticheat/movementReferee'
 import { sound } from '../audio/sound'
 import { consumeJump, consumeLook, readMoveIntent, STILL } from '../input/input'
 import { ATRIUM_VIEWPOINT, polar, SPAWN, wingEntranceViewpoint, zoneAt, type Viewpoint } from '../layout'
@@ -23,6 +26,9 @@ const SPRINT_STRIDE = 2.1
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** Shown once, the first time the anti-cheat referees catch something this visit. */
+export const TAMPERED_MESSAGE = "Anti-cheat: that wasn't possible in this game, so records are off until you reload."
+
 /**
  * The per-frame heartbeat of the lab: reads input, moves the player, places the camera, decides which zones to draw,
  * aims at interactables, and runs fades for travel. Activities (climbing, curls) take the camera over while active.
@@ -38,6 +44,7 @@ export function GameLoop() {
     dip: 0,
     stepDistance: 0,
     travel: null as { viewpoint: Viewpoint; fadingIn: boolean; onArrive: (() => void) | null } | null,
+    clock: new ClockReferee(),
   })
 
   useEffect(() => {
@@ -68,7 +75,25 @@ export function GameLoop() {
     }
   }, [])
 
+  useEffect(() => {
+    const player = runtime.player
+    if (player === null) {
+      return
+    }
+    // The referee judges every physics step the player takes; the game's own moves go through placePlayer.
+    const referee = new MovementReferee(player)
+    runtime.referee = referee
+    const stopJudging = player.addStepListener(() => referee.judgeStep())
+    const stopNotice = onTampered(() => useGameStore.getState().toast(TAMPERED_MESSAGE))
+    return () => {
+      stopJudging()
+      stopNotice()
+      runtime.referee = null
+    }
+  }, [])
+
   useFrame((_, rawDelta) => {
+    loop.current.clock.observe(rawDelta, Date.now(), document.hidden)
     const delta = clampFrameDelta(rawDelta)
     const state = useGameStore.getState()
     const player = runtime.player

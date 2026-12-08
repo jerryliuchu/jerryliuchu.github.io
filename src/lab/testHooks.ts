@@ -1,5 +1,6 @@
 import { useGameStore, type Overlay } from '../state/gameStore'
 import type { DataCoreId } from '../state/ids'
+import { isTampered, tamperReason } from '../state/integrity'
 import { ATRIUM_VIEWPOINT, polar, SPAWN, wingEntranceViewpoint, type Viewpoint } from './layout'
 import { openMap, openPanel } from './input/pointerLock'
 import { placePlayer, runtime } from './runtime'
@@ -46,6 +47,8 @@ export interface LabTestHooks {
     mapOpen: boolean
     theme: string
     activity: string | null
+    tampered: boolean
+    tamperReason: string | null
   }
   teleport(viewpoint: Viewpoint): void
   tourStopCount(): number
@@ -84,6 +87,8 @@ export function installTestHooks(): void {
         mapOpen: store.mapOpen,
         theme: store.theme,
         activity: store.activity?.kind ?? null,
+        tampered: isTampered(),
+        tamperReason: tamperReason(),
       }
     },
     teleport: (viewpoint) => placePlayer(viewpoint),

@@ -31,6 +31,8 @@ export const runtime = {
   pendingViewpoint: null as Viewpoint | null,
   /** Whether a fade-and-move (fast travel, a tour stop) is under way; activities don't start until it finishes. */
   traveling: false,
+  /** The anti-cheat movement referee, told about every move the game makes itself (set up by the game loop). */
+  referee: null as { allowTeleport(target: { x: number; y: number; z: number }): void } | null,
 }
 
 /** How far the camera looks up or down, in radians; just short of straight up so the view never flips. */
@@ -57,6 +59,7 @@ export function placePlayer(viewpoint: Viewpoint): void {
     return
   }
   const [x, y, z] = viewpoint.position
+  runtime.referee?.allowTeleport({ x, y, z })
   player.teleport(x, y, z)
   runtime.look.yaw = viewpoint.yaw
   runtime.look.pitch = viewpoint.pitch

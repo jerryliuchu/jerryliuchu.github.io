@@ -156,7 +156,12 @@ export function describeBox(box: BoxCollider): string {
  * the shoes on or off, at one frame pattern, now and then fast-travelling back to the start. Returns null when the
  * random start is inside geometry or never lands.
  */
-export function runFuzzCase(seed: number, seconds = 6): FuzzCase | null {
+/** Something that also watches a fuzz run, told where each of the run's own fast-travel teleports will land. */
+export interface FuzzWatcher {
+  beforeTeleport(target: readonly [number, number, number]): void
+}
+
+export function runFuzzCase(seed: number, seconds = 6, watch?: (player: PlayerController) => FuzzWatcher): FuzzCase | null {
   const world = labWorld()
   const random = seededRandom(seed)
   const anchors = fuzzAnchors()
@@ -177,6 +182,7 @@ export function runFuzzCase(seed: number, seconds = 6): FuzzCase | null {
     return null
   }
   const report = watchFlight(player, world)
+  const watcher = watch?.(player)
   let intent: MoveIntent = { strafe: 0, forward: 1, sprint: true }
   let yaw = 0
   let nextChange = 0
@@ -194,6 +200,7 @@ export function runFuzzCase(seed: number, seconds = 6): FuzzCase | null {
       player.requestJump()
     }
     if (random() < 0.002) {
+      watcher?.beforeTeleport(start)
       player.teleport(...start)
     }
     const delta = frameSeconds(pattern, random)
