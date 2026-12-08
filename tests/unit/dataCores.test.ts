@@ -156,13 +156,14 @@ describe('every touch core stays collectable by its intended route', () => {
 })
 
 describe('collectCore', () => {
-  it('counts different cores, so duplicates in storage neither inflate the count nor skip the vault message', () => {
+  it('counts each core once and announces the vault with the last one, ignoring cores planted in the store', () => {
     const log = startRecordedVisit()
+    // The store only shows progress; a console edit of it is never counted.
     useGameStore.setState({ collected: Array.from({ length: 8 }, () => 'core:atrium' as const) })
     expect(collectCore('core:work')).toBe(true)
-    expect(log.toasts).toEqual(['Data core found (2/8)'])
+    expect(log.toasts).toEqual(['Data core found (1/8)'])
     expect(collectCore('core:work')).toBe(false)
-    for (const id of DATA_CORE_IDS.filter((coreId) => coreId !== 'core:atrium' && coreId !== 'core:work' && coreId !== 'core:climbing')) {
+    for (const id of DATA_CORE_IDS.filter((coreId) => coreId !== 'core:work' && coreId !== 'core:climbing')) {
       collectCore(id)
     }
     expect(log.toasts.at(-1)).toBe('Data core found (7/8)')

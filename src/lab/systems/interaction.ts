@@ -170,6 +170,11 @@ function blockerBefore(origin: Vec3Tuple, direction: Vec3Tuple, box: Interactabl
   colliders.query(Math.min(origin[0], endX), Math.min(origin[2], endZ), Math.max(origin[0], endX), Math.max(origin[2], endZ), nearbyColliders)
   const target = orientedBox(box)
   for (const collider of nearbyColliders) {
+    // Anything lower than the eye can be reached over, like the chair back in front of the office desk; walls, doors
+    // and tall furniture are what hide things.
+    if (collider.top < origin[1]) {
+      continue
+    }
     const entry = rayEntryDistance(origin, direction, collider)
     // A box the ray starts in (the camera brushing a surface) hides nothing in front of the visitor.
     if (entry === null || entry <= 0 || entry >= distance) {

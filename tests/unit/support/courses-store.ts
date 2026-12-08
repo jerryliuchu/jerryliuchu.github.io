@@ -7,6 +7,8 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToString } from 'react-dom/server'
 import { useGameStore, type CourseRun, type RecordResult } from '../../../src/state/gameStore'
 import type { RecordId } from '../../../src/state/ids'
+import { clearProgress } from '../../../src/state/progress'
+import { stubBrowserWindow } from './activities-browser'
 
 export type FrameCallback = (state: unknown, delta: number) => void
 
@@ -23,6 +25,12 @@ export interface StoreLog {
  */
 export function startRecordedVisit(): StoreLog {
   const log: StoreLog = { toasts: [], records: [], courseRuns: [] }
+  // A visit in a browser that keeps site data; the saved progress lives outside the store, and earlier tests in the
+  // file may have added to it.
+  if (typeof window === 'undefined') {
+    stubBrowserWindow()
+  }
+  clearProgress()
   useGameStore.setState({
     phase: 'playing',
     overlay: null,

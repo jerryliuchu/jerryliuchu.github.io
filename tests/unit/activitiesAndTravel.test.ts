@@ -13,6 +13,7 @@ import { Overlays } from '../../src/lab/ui/Overlays'
 import { TouchControls } from '../../src/lab/ui/TouchControls'
 import { useGameStore, type Activity } from '../../src/state/gameStore'
 import { DATA_CORE_IDS } from '../../src/state/ids'
+import { clearProgress } from '../../src/state/progress'
 import { captureInto, renderExhibits } from './support/activities-exhibits'
 
 await vi.hoisted(async () => {
@@ -62,6 +63,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => {})
+  // Saved progress lives outside the store (src/state/progress.ts), so each test starts a visit with none.
+  clearProgress()
   useGameStore.setState({ phase: 'playing', activity: null, overlay: null, mapOpen: false, tourStop: null, travel: null, toasts: [], collected: [], bests: {} })
   runtime.traveling = false
 })
@@ -172,8 +175,9 @@ describe('topping out', () => {
   }
 
   it('announces the open vault when the climbing core is the last one found', () => {
-    const others = DATA_CORE_IDS.filter((id) => id !== 'core:climbing')
-    useGameStore.setState({ collected: others })
+    for (const id of DATA_CORE_IDS.filter((coreId) => coreId !== 'core:climbing')) {
+      useGameStore.getState().collect(id)
+    }
     const climb = toppedClimb()
     endClimb('topped')
     const state = useGameStore.getState()

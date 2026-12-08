@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { handForMove, MOVE_SECONDS, ROUTE_ORDER, ROUTES, startClimb, stepClimb } from '../../src/lab/hobbies/climbing'
-import { greenZone, markerSpeed, SET_SECONDS, startCurl, stepCurl, type CurlState } from '../../src/lab/hobbies/curl'
+import { greenZone, markerPosition, markerSpeed, mostRepsPerSet, passCanScore, SET_SECONDS, startCurl, stepCurl, type CurlState } from '../../src/lab/hobbies/curl'
 import { DEFAULT_TUNING, PlayerController, RUNNING_SHOES_MULTIPLIER, type MoveIntent } from '../../src/lab/physics/playerController'
 import { LAP_RINGS } from '../../src/lab/placements'
 import { RECORD_IDS, type RecordId } from '../../src/state/ids'
@@ -217,18 +217,11 @@ function curlSet(frames: FrameTimes, press: (state: CurlState, delta: number) =>
 
 /** Presses once per pass, on the first frame the marker will be in the green zone: as many reps as a set can hold. */
 function onePressPerPass(frames: FrameTimes): CurlState {
-  let pressedThisPass = false
-  let direction = 1
   return curlSet(frames, (state, delta) => {
-    if (state.direction !== direction) {
-      direction = state.direction
-      pressedThisPass = false
-    }
-    const next = state.marker + state.direction * markerSpeed(state.reps) * delta
+    const next: CurlState = { ...state, travel: state.travel + markerSpeed(state.reps) * delta }
     const [low, high] = greenZone(state.reps)
-    const press = !pressedThisPass && next >= low && next <= high
-    pressedThisPass ||= press
-    return press
+    const marker = markerPosition(next)
+    return marker >= low && marker <= high && passCanScore(next)
   })
 }
 
@@ -252,7 +245,7 @@ describe('the curl cap', () => {
     let inside = false
     let entries = 0
     while (stepCurl(state, 1 / 240, false) !== 'done') {
-      const nowInside = state.marker >= low && state.marker <= high
+      const nowInside = markerPosition(state) >= low && markerPosition(state) <= high
       entries += nowInside && !inside ? 1 : 0
       inside = nowInside
     }
@@ -273,5 +266,10 @@ describe('the curl cap', () => {
     }
     expect(markerSpeed(200)).toBe(markerSpeed(Number.MAX_SAFE_INTEGER))
     expect(RECORD_RULES.curl.max).toBe(Math.floor(markerSpeed(Number.MAX_SAFE_INTEGER) * SET_SECONDS) + 1)
+  })
+
+  it('allows the best set the curl game itself can score', () => {
+    expect(mostRepsPerSet()).toBeLessThanOrEqual(RECORD_RULES.curl.max)
+    expect(isPossibleResult('curl', mostRepsPerSet())).toBe(true)
   })
 })

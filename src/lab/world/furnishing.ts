@@ -168,9 +168,9 @@ function furnishHobbies(builder: WorldBuilder): void {
   builder.box([wallCenter, mat.top / 2, (mat.minZ + mat.maxZ) / 2], [wallWidth, mat.top, mat.maxZ - mat.minZ], { color: builder.palette.mat })
   builder.box([wallCenter, mat.top + 0.005, (mat.minZ + mat.maxZ) / 2], [wallWidth - 0.1, 0.01, mat.maxZ - mat.minZ - 0.1], { color: builder.palette.crashMat, collide: false })
 
-  // Basketball: a half court with a backboard (the rim and net are in Basketball.tsx).
+  // Basketball: a half court with a backboard (the rim and net are drawn by Hoop in hobbies/HobbyExhibits.tsx).
   const [boardX, boardY, boardZ] = HOBBY_PLACES.hoop.board
-  builder.box([boardX, boardY, boardZ], [1.8, 1.05, 0.06], { color: builder.palette.white })
+  builder.box([boardX, boardY, boardZ], HOBBY_PLACES.hoop.boardSize, { color: builder.palette.white })
   builder.box([boardX, boardY - 0.15, boardZ + 0.035], [0.6, 0.45, 0.01], { color: builder.palette.trim, collide: false })
   builder.box([boardX, boardY - 0.15, boardZ + 0.04], [0.52, 0.37, 0.01], { color: builder.palette.white, collide: false })
   builder.box([boardX, boardY + 0.6, boardZ - 0.2], [0.2, 0.2, 0.5], { color: builder.palette.trim, collide: false })
