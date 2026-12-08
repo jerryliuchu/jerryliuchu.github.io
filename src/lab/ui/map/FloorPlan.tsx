@@ -1,6 +1,6 @@
 import { useId, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import { useGameStore } from '../../../state/gameStore'
-import { DATA_CORE_IDS, WING_IDS, WING_NAMES, WING_SUBTITLES, type WingId, type ZoneId } from '../../../state/ids'
+import { allCoresFound, WING_IDS, WING_NAMES, WING_SUBTITLES, type WingId, type ZoneId } from '../../../state/ids'
 import { CORRIDOR, ELEVATOR, HUB, LOBBY, VAULT, WINGS, zoneAt } from '../../layout'
 import { runtime } from '../../runtime'
 import { TOUR_STOPS } from '../../systems/tour'
@@ -67,7 +67,7 @@ const TOUR_STOPS_BY_ZONE: ReadonlyMap<ZoneId, NumberedStop[]> = (() => {
 export function FloorPlan({ interactive, zone }: { interactive: boolean; zone: ZoneId }) {
   const gridId = useId()
   const atriumHere = zone === 'hub'
-  const vaultUnlocked = useGameStore((state) => state.collected.length >= DATA_CORE_IDS.length)
+  const vaultUnlocked = useGameStore((state) => allCoresFound(state.collected))
   return (
     <>
       <defs>

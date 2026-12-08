@@ -2,9 +2,10 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { MeshBasicMaterial, MeshLambertMaterial, type Group } from 'three'
 import { useGameStore } from '../../state/gameStore'
-import { DATA_CORE_IDS, WING_IDS } from '../../state/ids'
+import { allCoresFound, WING_IDS } from '../../state/ids'
 import { sound } from '../audio/sound'
-import { CORRIDOR, DOORWAY, ELEVATOR, LOBBY_FRAME, toWorld, VAULT, WINGS, wingFrame, type Frame, type Vec3Tuple } from '../layout'
+import { CORRIDOR, DOORWAY, ELEVATOR, LOBBY_FRAME, toLocal, toWorld, VAULT, WINGS, wingFrame, type Frame, type Vec3Tuple } from '../layout'
+import type { Vec3 } from '../physics/playerController'
 import { makeBoxCollider, type BoxCollider } from '../physics/colliders'
 import { LOBBY_PLACES } from '../placements'
 import { runtime } from '../runtime'
@@ -24,7 +25,7 @@ interface DoorSpec {
   color: string
   /** Opens when the player is this close to its center. */
   reach: number
-  canOpen: () => boolean
+  canOpen: (player: Vec3) => boolean
 }
 
 const OPEN_SPEED = 3.2
@@ -68,14 +69,25 @@ function doorSpecs(): DoorSpec[] {
       height: LOBBY_PLACES.vaultDoor.height,
       color: SHARED_COLORS.glowGold,
       reach: 2.8,
-      canOpen: () => useGameStore.getState().collected.length >= DATA_CORE_IDS.length,
+      canOpen: (player) => allCoresFound(useGameStore.getState().collected) || isOnVaultSide(player),
     },
   ]
 }
 
 /**
+ * Whether a point is past the vault door's plane, on the vault's side (toward −x in the lobby frame). The vault always
+ * lets a visitor out, even after "Reset progress" inside it. The rule follows the door itself, not the vault zone,
+ * which ends short of the door: someone between the two must still get out, and a door shutting on a visitor who has
+ * crossed the plane pushes them out on the lobby side.
+ */
+export function isOnVaultSide(point: Vec3): boolean {
+  const [lobbyX] = toLocal(LOBBY_FRAME, [point.x, point.y, point.z])
+  return lobbyX < LOBBY_PLACES.vaultDoor.position[0]
+}
+
+/**
  * One collider per doorway that blocks while its door is shut. Wing doors open well before anyone reaches them; the
- * one that matters is the vault's, which stays shut until all the data cores are found.
+ * one that matters is the vault's, which stays shut to the lobby until all the data cores are found.
  */
 export function doorColliders(): BoxCollider[] {
   return doorSpecs().map((spec) => {
@@ -125,7 +137,7 @@ function SlidingDoor({ spec, materials }: { spec: DoorSpec; materials: { panel: 
   useFrame((_, delta) => {
     const player = runtime.player
     let target = 0
-    if (player !== null && spec.canOpen()) {
+    if (player !== null && spec.canOpen(player.position)) {
       const distance = Math.hypot(player.position.x - world[0], player.position.z - world[2])
       target = distance < spec.reach ? 1 : 0
     }
