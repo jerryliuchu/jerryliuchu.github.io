@@ -33,6 +33,9 @@ export const runtime = {
   traveling: false,
 }
 
+/** How far the camera looks up or down, in radians; just short of straight up so the view never flips. */
+export const PITCH_LIMIT = 1.45
+
 /** The longest frame the lab simulates in one go; a longer stall (a hidden tab, a debugger pause) just slows the game. */
 export const MAX_FRAME_SECONDS = 0.1
 

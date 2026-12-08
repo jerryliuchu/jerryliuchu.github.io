@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { capsuleBoxContact, type Contact } from '../../src/lab/physics/capsule'
 import { ColliderWorld, makeBoxCollider, type BoxColliderSpec } from '../../src/lab/physics/colliders'
-import { DEFAULT_TUNING, PlayerController, type MoveIntent } from '../../src/lab/physics/playerController'
+import { DEFAULT_TUNING, PlayerController, RUNNING_SHOES_MULTIPLIER, type MoveIntent } from '../../src/lab/physics/playerController'
 
 const FLOOR: BoxColliderSpec = { center: [0, -0.5, 0], size: [200, 1, 200] }
 const IDLE: MoveIntent = { strafe: 0, forward: 0, sprint: false }
@@ -194,7 +194,7 @@ describe('PlayerController', () => {
   it('never passes through a thin wall or floor, even at 20 fps and full speed', () => {
     const thinWall: BoxColliderSpec = { center: [0, 2, -5], size: [20, 4, 0.3] }
     const runner = playerIn([FLOOR, thinWall])
-    runner.speedMultiplier = 1.6
+    runner.setRunningShoes(true)
     run(runner, 3, SPRINT_FORWARD, { fps: 20 })
     expect(runner.position.z).toBeGreaterThan(-5)
 
@@ -276,5 +276,105 @@ describe('PlayerController', () => {
     player.teleport(5, 0, 5)
     expect(player.velocity).toEqual({ x: 0, y: 0, z: 0 })
     expect(player.renderPosition).toEqual({ x: 5, y: 0, z: 5 })
+  })
+
+  it('stops stepping for the frame when a step listener teleports the player, and steps normally after', () => {
+    const player = playerIn([FLOOR])
+    run(player, 0.5, IDLE)
+    let resets = 0
+    player.addStepListener(() => {
+      if (player.position.z < -1 && resets === 0) {
+        resets += 1
+        player.teleport(3, 0, 3)
+      }
+    })
+    const stepsBefore = player.steps
+    // One long frame of sprinting: about 12 steps, the teleport lands somewhere in the middle of them.
+    while (resets === 0) {
+      player.update(0.1, SPRINT_FORWARD, FACING_NEGATIVE_Z)
+    }
+    expect(player.position).toEqual({ x: 3, y: 0, z: 3 })
+    expect(player.renderPosition).toEqual({ x: 3, y: 0, z: 3 })
+    expect(player.steps - stepsBefore).toBeGreaterThan(0)
+    // The next frame of exactly one fixed step runs exactly one step: no time was left owing or overdrawn.
+    const stepsAfterTeleport = player.steps
+    player.update(DEFAULT_TUNING.fixedStep, IDLE, FACING_NEGATIVE_Z)
+    expect(player.steps - stepsAfterTeleport).toBe(1)
+  })
+
+  it('keeps its frame clock sane when a landing callback teleports the player mid-step', () => {
+    const player = playerIn([FLOOR], [0, 2, 0])
+    player.onLand = () => player.teleport(4, 0, 4)
+    while (player.teleports < 2) {
+      player.update(0.05, IDLE, FACING_NEGATIVE_Z)
+    }
+    const steps = player.steps
+    player.update(DEFAULT_TUNING.fixedStep, IDLE, FACING_NEGATIVE_Z)
+    expect(player.steps - steps).toBe(1)
+    expect(player.renderPosition).toEqual(player.position)
+  })
+
+  it('puts a non-finite position or velocity back to the last finite spot, at rest', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const player = playerIn([FLOOR], [2, 0, -1])
+    run(player, 0.5, IDLE)
+    player.position.y = Number.NaN
+    run(player, 0.5, IDLE)
+    expect(player.position).toEqual({ x: 2, y: 0, z: -1 })
+    expect(player.grounded).toBe(true)
+    player.velocity.x = Number.POSITIVE_INFINITY
+    run(player, 0.5, IDLE)
+    expect(player.position).toEqual({ x: 2, y: 0, z: -1 })
+    expect(Number.isFinite(player.velocity.x)).toBe(true)
+    expect(player.renderPosition).toEqual({ x: 2, y: 0, z: -1 })
+    player.teleport(Number.NaN, 0, 0)
+    expect(player.position).toEqual({ x: 2, y: 0, z: -1 })
+    // The repeat is counted but not logged, so a console loop writing NaN every frame can't flood the log.
+    expect(warn.mock.calls.map(([event]) => event)).toEqual(['lab.player.nonFiniteState', 'lab.player.teleportRejected'])
+    warn.mockRestore()
+  })
+
+  it('treats a NaN frame time as no time at all', () => {
+    const player = playerIn([FLOOR])
+    run(player, 0.5, IDLE)
+    const steps = player.steps
+    player.update(Number.NaN, WALK_FORWARD, FACING_NEGATIVE_Z)
+    expect(player.steps).toBe(steps)
+    run(player, 0.5, WALK_FORWARD)
+    expect(player.position.z).toBeLessThan(-1)
+  })
+
+  it('speeds up by exactly the running shoes’ multiplier, and back down without them', () => {
+    const player = playerIn([FLOOR])
+    player.setRunningShoes(true)
+    expect(player.runningShoes).toBe(true)
+    run(player, 1, SPRINT_FORWARD)
+    expect(horizontalSpeed(player)).toBeCloseTo(DEFAULT_TUNING.sprintSpeed * RUNNING_SHOES_MULTIPLIER, 2)
+    player.setRunningShoes(false)
+    expect(player.runningShoes).toBe(false)
+    run(player, 1, SPRINT_FORWARD)
+    expect(horizontalSpeed(player)).toBeCloseTo(DEFAULT_TUNING.sprintSpeed, 2)
+  })
+})
+
+describe('tamper resistance', () => {
+  it('freezes the default tuning and gives every player its own frozen copy', () => {
+    expect(Object.isFrozen(DEFAULT_TUNING)).toBe(true)
+    const tuning = { ...DEFAULT_TUNING }
+    const player = new PlayerController(new ColliderWorld([makeBoxCollider(FLOOR)]), tuning)
+    tuning.jumpSpeed = 50
+    expect(player.tuning.jumpSpeed).toBe(DEFAULT_TUNING.jumpSpeed)
+    expect(Object.isFrozen(player.tuning)).toBe(true)
+    expect(() => Object.assign(player.tuning, { coyoteTime: Number.POSITIVE_INFINITY })).toThrow(TypeError)
+    expect(() => Object.assign(player, { tuning: { ...DEFAULT_TUNING, gravity: 0 } })).toThrow(TypeError)
+    expect(player.tuning.gravity).toBe(DEFAULT_TUNING.gravity)
+  })
+
+  it('freezes every collider and the world’s list of them', () => {
+    const floor = makeBoxCollider(FLOOR)
+    const world = new ColliderWorld([floor])
+    expect(() => Object.assign(floor, { top: 5, tag: 'pad:finish:catwalks' })).toThrow(TypeError)
+    expect(() => (world.colliders as typeof floor[]).push(makeBoxCollider({ center: [0, 3, 0], size: [9, 1, 9] }))).toThrow(TypeError)
+    expect(floor.top).toBe(0)
   })
 })

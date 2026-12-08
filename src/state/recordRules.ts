@@ -1,7 +1,7 @@
 import { MOVE_SECONDS, ROUTES } from '../lab/hobbies/climbing'
 import { markerSpeed, SET_SECONDS } from '../lab/hobbies/curl'
 import type { Vec3Tuple } from '../lab/layout'
-import { DEFAULT_TUNING, RUNNING_SHOES_MULTIPLIER } from '../lab/physics/playerController'
+import { DEFAULT_TUNING, RUNNING_SHOES_MULTIPLIER } from '../lab/physics/tuning'
 import { CATWALK_COURSE, LAP_RINGS, MAINTENANCE_COURSE, TRAINING_COURSE } from '../lab/placements'
 import type { RecordId } from './ids'
 

@@ -90,7 +90,7 @@ function visit(world: ColliderWorld, at: readonly [number, number, number], spee
 
 /** What GameLoop does every frame before moving the player. */
 function followShoes(player: PlayerController): void {
-  player.speedMultiplier = useGameStore.getState().shoesOn ? RUNNING_SHOES_MULTIPLIER : 1
+  player.setRunningShoes(useGameStore.getState().shoesOn)
 }
 
 const ARMED = /leave the pad to start the clock/

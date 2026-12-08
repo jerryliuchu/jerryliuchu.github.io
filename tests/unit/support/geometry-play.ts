@@ -1,5 +1,5 @@
 import type { ColliderWorld } from '../../../src/lab/physics/colliders'
-import { DEFAULT_TUNING, PlayerController, type MoveIntent } from '../../../src/lab/physics/playerController'
+import { DEFAULT_TUNING, PlayerController, RUNNING_SHOES_MULTIPLIER, type MoveIntent } from '../../../src/lab/physics/playerController'
 import type { RecordedLab } from './geometry-lab'
 
 /** Frame rates a visitor might play at, plus an uneven one with hitches. */
@@ -42,7 +42,7 @@ export const JUMP_REACH = DEFAULT_TUNING.jumpSpeed ** 2 / (2 * DEFAULT_TUNING.gr
 
 export function playerAt(world: ColliderWorld, at: readonly [number, number, number], speedMultiplier = 1): PlayerController {
   const player = new PlayerController(world)
-  player.speedMultiplier = speedMultiplier
+  player.setRunningShoes(speedMultiplier === RUNNING_SHOES_MULTIPLIER)
   player.teleport(at[0], at[1], at[2])
   // Settle onto whatever is underneath.
   for (let frame = 0; frame < 36; frame++) {

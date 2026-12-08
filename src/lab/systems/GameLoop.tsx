@@ -6,17 +6,17 @@ import { useGameStore, type TravelRequest } from '../../state/gameStore'
 import { sound } from '../audio/sound'
 import { consumeJump, consumeLook, readMoveIntent, STILL } from '../input/input'
 import { ATRIUM_VIEWPOINT, polar, SPAWN, wingEntranceViewpoint, zoneAt, type Viewpoint } from '../layout'
-import { clampFrameDelta, placePlayer, runtime } from '../runtime'
+import { clampFrameDelta, PITCH_LIMIT, placePlayer, runtime } from '../runtime'
 import { TOUR_STOPS } from './tour'
 import { clearTarget, refreshTarget } from './interaction'
-import { RUNNING_SHOES_MULTIPLIER } from '../physics/playerController'
 import { updateVisibleZones } from './zones'
 
 /** Radians of turn per pixel of mouse movement, and per pixel of touch drag. */
 const MOUSE_LOOK = 0.0022
 const TOUCH_LOOK = 0.0048
-const PITCH_LIMIT = 1.45
 const TARGET_REFRESH_SECONDS = 0.05
+/** Feet below this have fallen out of the lab (through a gap in the floor, or a console edit). */
+const FELL_OUT_OF_WORLD_Y = -15
 const FADE_SECONDS = 0.22
 const WALK_STRIDE = 1.6
 const SPRINT_STRIDE = 2.1
@@ -104,10 +104,11 @@ export function GameLoop() {
       if (consumeJump() && !overlayOpen) {
         player.requestJump()
       }
-      player.speedMultiplier = state.shoesOn ? RUNNING_SHOES_MULTIPLIER : 1
+      player.setRunningShoes(state.shoesOn)
       const intent = overlayOpen || loop.current.travel !== null ? STILL : readMoveIntent()
       player.update(delta, intent, runtime.look.yaw)
-      if (player.position.y < -15) {
+      // Written as "not at or above" so a NaN height, which fails every comparison, also counts as out of the world.
+      if (!(player.position.y >= FELL_OUT_OF_WORLD_Y) || !Number.isFinite(player.position.x + player.position.z)) {
         console.warn('lab.player.fellOutOfWorld', { ...player.position })
         placePlayer(SPAWN)
       }

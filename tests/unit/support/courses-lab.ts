@@ -52,7 +52,7 @@ export function labWorld(): ColliderWorld {
 /** A player standing at `at` (feet), settled onto the ground. */
 export function playerAt(world: ColliderWorld, at: readonly [number, number, number], speedMultiplier = 1): PlayerController {
   const player = new PlayerController(world)
-  player.speedMultiplier = speedMultiplier
+  player.setRunningShoes(speedMultiplier === RUNNING_SHOES_MULTIPLIER)
   player.teleport(at[0], at[1], at[2])
   for (let step = 0; step < 30; step++) {
     player.update(STEP_SECONDS, STILL, 0)
@@ -142,7 +142,12 @@ export interface CoursePlan {
  * honest runs, not the fastest possible.
  */
 export const FAST_PLANS: Record<CourseId, CoursePlan> = {
-  catwalks: { legs: [1, 3, 5], aims: [[10.222, 0.493], [9.511, 2.736], [10.915, 6.477]], reachTimes: [0.697, 0.63, 0.463] },
+  // Lands on every step but the 4.0 m one: no honest jump climbs two 0.8 m steps at once.
+  catwalks: {
+    legs: [0, 1, 2, 3, 5],
+    aims: [[8.83, -0.268], [10.604, 1.013], [9.669, 1.297], [9.797, 2.893], [10.48, 5.812]],
+    reachTimes: [0.411, 0.739, 0.561, 0.455, 0.743],
+  },
   maintenance: {
     legs: [0, 1, 2, 3, 5],
     aims: [[-7.806, -5.54], [-4.613, -6.534], [-2.963, -6.775], [-0.766, -6.344], [0.893, -6.019]],

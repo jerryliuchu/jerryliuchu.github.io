@@ -1,6 +1,6 @@
 import { footprintOverlapsTop } from '../../../src/lab/physics/capsule'
 import { ColliderWorld, toLocalXZ, type BoxCollider } from '../../../src/lab/physics/colliders'
-import { DEFAULT_TUNING, PlayerController, type MoveIntent } from '../../../src/lab/physics/playerController'
+import { DEFAULT_TUNING, PlayerController, RUNNING_SHOES_MULTIPLIER, type MoveIntent } from '../../../src/lab/physics/playerController'
 import { DEG, toWorld, wingFrame } from '../../../src/lab/layout'
 import { CATWALK_COURSE, LAP_RINGS, MAINTENANCE_COURSE, TRAINING_COURSE } from '../../../src/lab/placements'
 import { buildLab } from '../../../src/lab/world/architecture'
@@ -286,7 +286,7 @@ export function runLap(waypoints: [number, number][], frames: FrameTimes, speedM
 
 function settledPlayer(world: ColliderWorld, at: readonly [number, number, number], speedMultiplier: number): PlayerController {
   const player = new PlayerController(world)
-  player.speedMultiplier = speedMultiplier
+  player.setRunningShoes(speedMultiplier === RUNNING_SHOES_MULTIPLIER)
   player.teleport(at[0], at[1], at[2])
   for (let frame = 0; frame < 30; frame++) {
     player.update(1 / 120, { strafe: 0, forward: 0, sprint: false }, 0)

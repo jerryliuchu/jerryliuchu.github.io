@@ -44,7 +44,8 @@ export function makeBoxCollider({ center, size, yaw = 0, tag = null, isSolid }: 
   // Footprint of the turned rectangle: the extents of its rotated half-diagonal along each world axis.
   const extentX = Math.abs(hx * cos) + Math.abs(hz * sin)
   const extentZ = Math.abs(hx * sin) + Math.abs(hz * cos)
-  return {
+  // Frozen, so a console snippet that reaches a box can't raise the floor under the player or re-tag a course pad.
+  return Object.freeze({
     cx,
     cy,
     cz,
@@ -61,7 +62,7 @@ export function makeBoxCollider({ center, size, yaw = 0, tag = null, isSolid }: 
     top: cy + hy,
     bottom: cy - hy,
     isSolid: isSolid ?? null,
-  }
+  })
 }
 
 /** World (x, z) → the box's local (x, z), undoing three.js's rotation.y. */
@@ -85,11 +86,15 @@ export class ColliderWorld {
   private readonly stamps = new Map<BoxCollider, number>()
   private queryStamp = 0
 
+  /** Every box in the world, frozen like each box in it: nothing can be added or swapped once the world is built. */
+  readonly colliders: readonly BoxCollider[]
+
   constructor(
-    readonly colliders: readonly BoxCollider[],
+    colliders: readonly BoxCollider[],
     private readonly cellSize = 4,
   ) {
-    for (const collider of colliders) {
+    this.colliders = Object.freeze([...colliders])
+    for (const collider of this.colliders) {
       for (let ix = this.cellIndex(collider.minX); ix <= this.cellIndex(collider.maxX); ix++) {
         for (let iz = this.cellIndex(collider.minZ); iz <= this.cellIndex(collider.maxZ); iz++) {
           const key = this.cellKey(ix, iz)
@@ -101,6 +106,9 @@ export class ColliderWorld {
           }
         }
       }
+    }
+    for (const cell of this.cells.values()) {
+      Object.freeze(cell)
     }
   }
 
