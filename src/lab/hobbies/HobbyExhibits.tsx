@@ -5,10 +5,11 @@ import { hobbyStation, HOBBIES } from '../../content'
 import { displayText } from '../../content/placeholder'
 import type { HobbyStationId } from '../../content/schema'
 import { useGameStore, type ClimbRoute } from '../../state/gameStore'
+import { isTampered } from '../../state/integrity'
 import { sound } from '../audio/sound'
 import { consumeAction, consumeExit, input } from '../input/input'
 import { openPanel } from '../input/pointerLock'
-import { toLocal, toWorld, WINGS, wingFrame } from '../layout'
+import { toWorld, WINGS, wingFrame } from '../layout'
 import { currentPage, notebookSnapshot, PAGE_HEIGHT, PAGE_WIDTH, readNotebook, showsLegacyDrawing, subscribeNotebook, visibleActions } from '../notebook'
 import { drawActions, PAPER_COLOR } from '../notebookInk'
 import { HOBBY_PLACES } from '../placements'
@@ -20,7 +21,8 @@ import { usePalette } from '../world/usePalette'
 import { formatRecord, STATION_RECORDS } from '../ui/records'
 import { glowMaterial, InteractableOnly, solidMaterial, WingSpace, wingBox } from '../exhibits/common'
 import { activityRuntime } from './activityRuntime'
-import { BALL_RADIUS, launchBall, stepBall, type Ball, type BallEvent } from './basketball'
+import { aimShotFromWorld, BACK_WALL_Z, BALL_RADIUS, type ShotAim } from './basketball'
+import { basketballGame, MIN_SHOT_DISTANCE, type BasketballEvent, type MissReason } from './basketballGame'
 import { holdPosition, ROUTE_ORDER, ROUTES, startClimb, stepClimb, type Hand } from './climbing'
 import { startCurl, stepCurl } from './curl'
 
@@ -390,6 +392,9 @@ function ShoesBench() {
 
 // ── Basketball ─────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The part of the shooting arc (MIN_SHOT_DISTANCE around the rim) that is in front of the wall behind the hoop. */
+const SHOOTING_ARC_BEHIND_RIM = Math.asin(Math.min(1, (HOBBY_PLACES.hoop.rim[2] - BACK_WALL_Z) / MIN_SHOT_DISTANCE))
+
 function Hoop() {
   const palette = usePalette()
   const holding = useGameStore((state) => state.holdingBall)
@@ -398,6 +403,12 @@ function Hoop() {
   const orange = solidMaterial('#ff7a1a')
   return (
     <>
+      {/* Shots count from outside this arc. Flat on the floor, just above the court lines and the key. */}
+      <mesh position={[rim[0], 0.018, rim[2]]} rotation-x={-Math.PI / 2} material={solidMaterial(palette.courtLine)}>
+        <ringGeometry
+          args={[MIN_SHOT_DISTANCE - 0.03, MIN_SHOT_DISTANCE + 0.03, 64, 1, Math.PI - SHOOTING_ARC_BEHIND_RIM, Math.PI + 2 * SHOOTING_ARC_BEHIND_RIM]}
+        />
+      </mesh>
       <mesh position={rim} rotation-x={Math.PI / 2} material={orange}>
         <torusGeometry args={[rimRadius, 0.018, 6, 24]} />
       </mesh>
@@ -419,12 +430,11 @@ function Hoop() {
         label={holding ? 'Put the ball back' : 'Pick up a basketball'}
         onUse={() => {
           const store = useGameStore.getState()
+          // The game notices the ball going down on its next frame, and ends the streak (see BasketballGame).
           store.setHoldingBall(!holding)
-          activityRuntime.ballCharge = 0
-          activityRuntime.charging = false
           sound.play('bounce')
           if (!holding) {
-            store.toast('Hold E (or the Use button) to charge, release to shoot. Q puts the ball down.')
+            store.toast('Hold E (or the Use button) to charge, release to shoot from outside the arc. Q puts the ball down.')
           }
         }}
       />
@@ -432,88 +442,48 @@ function Hoop() {
   )
 }
 
-/** Charging and shooting while the ball is held, the flying balls' physics, and the streak. */
+/**
+ * Feeds the basketball game (basketballGame.ts) each frame, and shows what it reports: sounds, toasts, the record,
+ * the ball in the air and the ball in hand. The game's state stays in that module, never in this component's refs.
+ */
 function BasketballSystem() {
   const camera = useThree((state) => state.camera)
   const handBall = useRef<Mesh>(null)
   const flying = useRef<Mesh>(null)
-  const shot = useRef<Ball | null>(null)
-  /** A shot is settled once it is made, or once it hits the floor without going in (a miss). */
-  const settled = useRef(true)
-  const cooldown = useRef(0)
   const offset = useMemo(() => new Vector3(), [])
-  const forward = useMemo(() => new Vector3(), [])
-  const events = useRef<BallEvent[]>([])
   const orange = useMemo(() => solidMaterial('#ff7a1a'), [])
 
   useFrame((_, rawDelta) => {
-    const delta = clampFrameDelta(rawDelta)
     const store = useGameStore.getState()
-    const holding = store.holdingBall
-    cooldown.current = Math.max(0, cooldown.current - delta)
-
-    if (holding && (store.zone !== ZONE || consumeExit())) {
+    if (store.holdingBall && (store.zone !== ZONE || consumeExit())) {
       store.setHoldingBall(false)
-      activityRuntime.charging = false
     }
-    if (holding && store.overlay === null) {
-      if (input.useHeld && cooldown.current === 0) {
-        activityRuntime.charging = true
-        activityRuntime.ballCharge = Math.min(1, activityRuntime.ballCharge + delta / 1.6)
-      } else if (activityRuntime.charging) {
-        // Released: shoot from the hands along the view.
-        activityRuntime.charging = false
-        camera.getWorldDirection(forward)
-        offset.set(0, -0.15, -0.45).applyQuaternion(camera.quaternion).add(camera.position)
-        const from = toLocal(FRAME, [offset.x, offset.y, offset.z])
-        const localForward = toLocal({ origin: [0, 0, 0], yaw: FRAME.yaw }, [forward.x, forward.y, forward.z])
-        shot.current = launchBall(from, localForward, activityRuntime.ballCharge)
-        settled.current = false
-        activityRuntime.ballCharge = 0
-        cooldown.current = 1.0
-        sound.play('swish', { volume: 0.3 })
-      }
+    const holding = useGameStore.getState().holdingBall
+    const events = basketballGame.update({
+      delta: clampFrameDelta(rawDelta),
+      holding,
+      inWing: store.zone === ZONE,
+      paused: store.overlay !== null,
+      useHeld: input.useHeld,
+      progressEpoch: store.progressEpoch,
+      tampered: isTampered(),
+      aim: currentShotAim,
+    })
+    for (const event of events) {
+      showBasketballEvent(event)
     }
 
-    const ball = shot.current
-    if (ball !== null) {
-      events.current.length = 0
-      stepBall(ball, delta, events.current)
-      for (const event of events.current) {
-        if (event === 'made' && !settled.current) {
-          settled.current = true
-          activityRuntime.streak += 1
-          const result = store.recordResult('basketball', activityRuntime.streak)
-          sound.play('swish')
-          store.toast(`Swish! Streak: ${activityRuntime.streak}${result.isNewBest && activityRuntime.streak > 1 ? ' · new best!' : ''}`, 'success')
-        } else if (event === 'rim') {
-          sound.play('rim', { volume: 0.6 })
-        } else if (event === 'bounce') {
-          sound.play('bounce', { volume: 0.5 })
-        }
-      }
-      if (ball.touchedFloor && !settled.current) {
-        settled.current = true
-        if (activityRuntime.streak > 0) {
-          store.toast('Missed. Streak reset.')
-        }
-        activityRuntime.streak = 0
-      }
-      if (ball.age > 4) {
-        shot.current = null
-      }
-    }
-
+    const ballPosition = basketballGame.ballPosition
     if (flying.current !== null) {
-      flying.current.visible = shot.current !== null
-      if (shot.current !== null) {
-        flying.current.position.set(...toWorld(FRAME, shot.current.position))
+      flying.current.visible = ballPosition !== null
+      if (ballPosition !== null) {
+        flying.current.position.set(...toWorld(FRAME, [...ballPosition]))
       }
     }
     if (handBall.current !== null) {
-      handBall.current.visible = holding && cooldown.current < 0.6
+      handBall.current.visible = holding && basketballGame.cooldown < 0.6
       if (handBall.current.visible) {
-        const pull = activityRuntime.charging ? activityRuntime.ballCharge * 0.12 : 0
+        const pull = basketballGame.charging ? basketballGame.charge * 0.12 : 0
         offset.set(0.18, -0.32 + pull * 0.5, -0.55 + pull).applyQuaternion(camera.quaternion)
         handBall.current.position.copy(camera.position).add(offset)
       }
@@ -530,6 +500,68 @@ function BasketballSystem() {
       </mesh>
     </>
   )
+}
+
+/**
+ * The shot from where the player really stands and looks. It's read from the player and the look angles rather
+ * than from the camera, which anything holding the three.js scene can move.
+ */
+function currentShotAim(): ShotAim | null {
+  const player = runtime.player
+  if (player === null) {
+    return null
+  }
+  const { x, y, z } = player.renderPosition
+  return aimShotFromWorld([x, y + player.tuning.eyeHeight, z], runtime.look.yaw, runtime.look.pitch)
+}
+
+function showBasketballEvent(event: BasketballEvent): void {
+  const store = useGameStore.getState()
+  switch (event.kind) {
+    case 'released':
+      sound.play('swish', { volume: 0.3 })
+      return
+    case 'made': {
+      const result = store.recordResult('basketball', event.streak)
+      sound.play('swish')
+      store.toast(`Swish! Streak: ${event.streak}${result.isNewBest && event.streak > 1 ? ' · new best!' : ''}`, 'success')
+      return
+    }
+    case 'missed': {
+      const text = missText(event.reason, event.streakLost)
+      if (text !== null) {
+        store.toast(text)
+      }
+      return
+    }
+    case 'streakEnded':
+      if (event.reason === 'putDown' && event.streakLost > 0) {
+        store.toast('Ball down. Streak reset.')
+      }
+      return
+    case 'hit':
+      sound.play(event.surface === 'rim' ? 'rim' : 'bounce', { volume: event.surface === 'rim' ? 0.6 : 0.5 })
+      return
+  }
+}
+
+/** The toast for a miss: always for a ball that went through but doesn't count, otherwise only if it cost a streak. */
+function missText(reason: MissReason, streakLost: number): string | null {
+  const reset = streakLost > 0 ? ' Streak reset.' : ''
+  switch (reason) {
+    case 'fromBelow':
+      return `No basket from under the hoop.${reset}`
+    case 'behindBoard':
+      return `No basket from behind the board.${reset}`
+    case 'tooClose':
+      return `Too close to count: shoot from outside the arc.${reset}`
+    case 'replaced':
+      return streakLost > 0 ? 'Too quick! Wait for each shot to come down. Streak reset.' : null
+    case 'floor':
+    case 'rest':
+    case 'expired':
+      return streakLost > 0 ? 'Missed. Streak reset.' : null
+  }
 }
 
 // ── Languages ──────────────────────────────────────────────────────────────────────────────────────────────────
