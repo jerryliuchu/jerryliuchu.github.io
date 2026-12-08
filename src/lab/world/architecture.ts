@@ -18,7 +18,7 @@ import type { Palette } from './palette'
 import { WorldBuilder, type BuiltWorld } from './builder'
 import { buildCourses } from './courses'
 import { FURNISHERS } from './furnishing'
-import { crate, litCeiling, plant, tiledFloor, wallBetween } from './kit'
+import { crate, litCeiling, plant, tiledFloor, WALL_THICKNESS, wallBetween } from './kit'
 
 /** Builds the whole lab's static architecture once, at load. */
 export function buildLab(palette: Palette): BuiltWorld {
@@ -219,15 +219,22 @@ function buildLobby(builder: WorldBuilder): void {
   const far = -LOBBY.end
   tiledFloor(builder, { minX: -halfWidth, maxX: halfWidth, minZ: far, maxZ: near, tile: 1.5 })
   // Side walls; the east wall (−x) has the vault doorway.
-  const wallX = halfWidth + 0.15
+  const wallX = halfWidth + WALL_THICKNESS / 2
   const vaultDoorZ = LOBBY_PLACES.vaultDoor.position[2]
   const vaultHalfWidth = VAULT.doorWidth / 2
   wallBetween(builder, wallX, near, wallX, far, { height: LOBBY.height, accent: builder.palette.glowCyan, sides: 'back' })
   wallBetween(builder, -wallX, far, -wallX, vaultDoorZ - vaultHalfWidth, { height: LOBBY.height, accent: builder.palette.glowCyan, sides: 'back' })
   wallBetween(builder, -wallX, vaultDoorZ + vaultHalfWidth, -wallX, near, { height: LOBBY.height, accent: builder.palette.glowCyan, sides: 'back' })
   const doorTop = LOBBY_PLACES.vaultDoor.height
-  builder.box([-wallX, doorTop + (LOBBY.height - doorTop) / 2, vaultDoorZ], [0.3, LOBBY.height - doorTop, VAULT.doorWidth], {
+  builder.box([-wallX, doorTop + (LOBBY.height - doorTop) / 2, vaultDoorZ], [WALL_THICKNESS, LOBBY.height - doorTop, VAULT.doorWidth], {
     color: builder.palette.panel,
+  })
+  // A sill under the wall along the vault: in the doorway it is the floor that joins the lobby's tiles to the vault's,
+  // and elsewhere it seals the crack under the wall. It is part of the lobby, so the doorway's floor still shows while
+  // the door is shut and the vault behind it is not drawn.
+  builder.box([-wallX, -0.05, -(VAULT.start + VAULT.end) / 2], [WALL_THICKNESS, 0.1, VAULT.end - VAULT.start], {
+    color: builder.palette.trim,
+    collide: false,
   })
   for (const side of [-1, 1]) {
     builder.box([-wallX + 0.1, doorTop / 2, vaultDoorZ + side * (vaultHalfWidth + 0.08)], [0.45, doorTop, 0.16], {
@@ -261,6 +268,21 @@ function buildLobby(builder: WorldBuilder): void {
   builder.box([0, ELEVATOR.height - 0.02, (far + cabFar) / 2], [ELEVATOR.width - 0.6, 0.04, 1.4], { color: builder.palette.glowWhite, kind: 'glow' })
 
   litCeiling(builder, { minX: -halfWidth, maxX: halfWidth, minZ: far, maxZ: near - 0.3, height: LOBBY.height, lightSpacing: 3 })
+  // The hub's round wall curves away behind the lobby's straight corners. The ceiling runs on into the hub wall, and a
+  // post at each corner fills what the curve leaves open, so no sky shows. Both sit out of reach, so they are drawn only.
+  builder.box([0, LOBBY.height + 0.15, near - 0.15], [LOBBY.width, 0.3, 0.3], { color: builder.palette.ceiling, collide: false })
+  // How far that gap reaches in from each side wall, and toward the hub from the lobby's end. The posts start below the
+  // floor's tiles, so no crack opens under them either.
+  const cornerGap = { width: 0.35, depth: 0.2 }
+  const postWidth = cornerGap.width + WALL_THICKNESS
+  const postBottom = -0.1
+  for (const side of [-1, 1]) {
+    const center: Vec3Tuple = [side * (halfWidth + WALL_THICKNESS - postWidth / 2), (postBottom + LOBBY.height) / 2, near + cornerGap.depth / 2]
+    builder.box(center, [postWidth, LOBBY.height - postBottom, cornerGap.depth], {
+      color: builder.palette.trim,
+      collide: false,
+    })
+  }
   // The welcome kiosk's stand (its screen is interactive).
   const [kioskX, , kioskZ] = LOBBY_PLACES.kiosk.position
   builder.box([kioskX, 0.55, kioskZ], [0.5, 1.1, 1.2], { color: builder.palette.trim })
@@ -272,11 +294,21 @@ function buildLobby(builder: WorldBuilder): void {
 function buildVault(builder: WorldBuilder): void {
   const near = -VAULT.start
   const far = -VAULT.end
-  tiledFloor(builder, { minX: VAULT.minX, maxX: VAULT.maxX, minZ: far, maxZ: near, tile: 1.1, colorA: builder.palette.trim, colorB: builder.palette.trimDark })
-  wallBetween(builder, VAULT.minX - 0.15, near + 0.15, VAULT.minX - 0.15, far - 0.15, { height: VAULT.height, sides: 'front', accent: builder.palette.glowGold, panelColor: builder.palette.panelAlt })
-  wallBetween(builder, VAULT.minX - 0.3, near + 0.15, VAULT.maxX, near + 0.15, { height: VAULT.height, sides: 'back', accent: builder.palette.glowGold, panelColor: builder.palette.panelAlt })
-  wallBetween(builder, VAULT.maxX, far - 0.15, VAULT.minX - 0.3, far - 0.15, { height: VAULT.height, sides: 'back', accent: builder.palette.glowGold, panelColor: builder.palette.panelAlt })
+  // The vault reaches past VAULT.maxX to the lobby wall's face, and its floor, ceiling and end walls run on to it so no
+  // sky shows along that side. Nobody can reach the ceiling or the wall ends over that strip, so they are drawn only.
+  const lobbyWallFace = -(LOBBY.width / 2 + WALL_THICKNESS)
+  const wall = { height: VAULT.height, accent: builder.palette.glowGold, panelColor: builder.palette.panelAlt }
+  tiledFloor(builder, { minX: VAULT.minX, maxX: lobbyWallFace, minZ: far, maxZ: near, tile: 1.1, colorA: builder.palette.trim, colorB: builder.palette.trimDark })
+  wallBetween(builder, VAULT.minX - 0.15, near + 0.15, VAULT.minX - 0.15, far - 0.15, { ...wall, sides: 'front' })
+  wallBetween(builder, VAULT.minX - 0.3, near + 0.15, VAULT.maxX, near + 0.15, { ...wall, sides: 'back' })
+  wallBetween(builder, VAULT.maxX, near + 0.15, lobbyWallFace, near + 0.15, { ...wall, sides: 'back', collide: false })
+  wallBetween(builder, lobbyWallFace, far - 0.15, VAULT.maxX, far - 0.15, { ...wall, sides: 'back', collide: false })
+  wallBetween(builder, VAULT.maxX, far - 0.15, VAULT.minX - 0.3, far - 0.15, { ...wall, sides: 'back' })
   litCeiling(builder, { minX: VAULT.minX, maxX: VAULT.maxX, minZ: far, maxZ: near, height: VAULT.height, lightSpacing: 2.6, lightColor: builder.palette.glowGold })
+  builder.box([(VAULT.maxX + lobbyWallFace) / 2, VAULT.height + 0.15, (near + far) / 2], [lobbyWallFace - VAULT.maxX, 0.3, near - far], {
+    color: builder.palette.ceiling,
+    collide: false,
+  })
   const [x, , z] = LOBBY_PLACES.vaultPedestal
   builder.cylinder([x, 0, z], 0.55, 1.0, { color: builder.palette.trimDark, segments: 8, collide: true })
   builder.cylinder([x, 1.0, z], 0.6, 0.06, { color: builder.palette.glowGold, kind: 'glow', segments: 8 })
