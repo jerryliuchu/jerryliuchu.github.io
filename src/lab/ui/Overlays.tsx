@@ -24,6 +24,8 @@ export function Overlays() {
 
 function TourBar() {
   const stop = useGameStore((state) => state.tourStop)
+  // The tour can't move a player who is mid-climb or mid-set (travelTo refuses too); ending the tour still works.
+  const inGame = useGameStore((state) => state.activity !== null)
   if (stop === null) {
     return null
   }
@@ -39,16 +41,31 @@ function TourBar() {
   }
   const current = TOUR_STOPS[stop]
   const isLast = stop >= TOUR_STOPS.length - 1
+  const travelHint = inGame ? 'Leave the game first' : undefined
   return (
     <div className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-3" data-testid="tour-bar">
       <div className="flex max-w-full items-center gap-2 rounded-full bg-lab-night/90 py-1.5 pr-1.5 pl-4 text-white shadow-xl">
         <span className="truncate font-mono text-xs sm:text-sm">
           Tour {stop + 1}/{TOUR_STOPS.length} · {current?.title}
         </span>
-        <button type="button" className="rounded-full px-3 py-1.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-40" disabled={stop === 0} onClick={() => go(stop - 1)} aria-label="Previous tour stop">
+        <button
+          type="button"
+          className="rounded-full px-3 py-1.5 text-sm font-semibold hover:bg-white/10 disabled:opacity-40"
+          disabled={stop === 0 || inGame}
+          title={travelHint}
+          onClick={() => go(stop - 1)}
+          aria-label="Previous tour stop"
+        >
           ◀
         </button>
-        <button type="button" className="rounded-full bg-lab-cyan px-3 py-1.5 text-sm font-semibold text-lab-night" onClick={() => go(isLast ? null : stop + 1)} data-testid="tour-next">
+        <button
+          type="button"
+          className="rounded-full bg-lab-cyan px-3 py-1.5 text-sm font-semibold text-lab-night disabled:opacity-40"
+          disabled={!isLast && inGame}
+          title={isLast ? undefined : travelHint}
+          onClick={() => go(isLast ? null : stop + 1)}
+          data-testid="tour-next"
+        >
           {isLast ? 'Finish' : 'Next ▶'}
         </button>
         <button type="button" className="rounded-full px-3 py-1.5 text-sm hover:bg-white/10" onClick={() => go(null)} aria-label="End the tour">

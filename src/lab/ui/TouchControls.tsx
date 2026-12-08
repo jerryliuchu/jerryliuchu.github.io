@@ -3,6 +3,7 @@ import { useGameStore } from '../../state/gameStore'
 import { input } from '../input/input'
 import { openPanel } from '../input/pointerLock'
 import { activateAtScreen, activateCurrentTarget } from '../systems/interaction'
+import { travelTo } from './map/travel'
 
 const JOYSTICK_RADIUS = 56
 const SPRINT_AT = 0.88
@@ -152,13 +153,8 @@ export function TouchControls() {
 
       {!blocked && !mapOpen ? (
         <div className="fixed top-[max(3.7rem,calc(env(safe-area-inset-top)+3rem))] right-[max(1rem,env(safe-area-inset-right))] z-20 flex gap-2">
-          {tourStop === null ? (
-            <TopButton label="Tour" testId="touch-tour" onPress={() => {
-              const store = useGameStore.getState()
-              store.setTourStop(0)
-              store.requestTravel({ kind: 'tour', stop: 0 })
-            }} />
-          ) : null}
+          {/* The tour moves the player, so it waits until a climb or curl set is over; the menu stays. */}
+          {tourStop === null && activity === null ? <TopButton label="Tour" testId="touch-tour" onPress={() => travelTo({ kind: 'tour', stop: 0 })} /> : null}
           <TopButton label="☰" testId="touch-menu" onPress={() => openPanel({ kind: 'pause' })} />
         </div>
       ) : null}
