@@ -267,15 +267,18 @@ function DumbbellStation() {
         box={wingBox('hobbies', [home[0], home[1], home[2]], [1.2, 0.9, 1.4])}
         label="Pick up the dumbbell: 30-second curl set"
         enabled={() => activity === null}
-        onUse={() => {
-          activityRuntime.curl = startCurl()
-          useGameStore.getState().setActivity({ kind: 'curl' })
-          useGameStore.getState().toast('Press when the marker is in the green zone. Go!')
-          sound.play('click')
-        }}
+        onUse={beginCurlSet}
       />
     </>
   )
+}
+
+function beginCurlSet(): void {
+  activityRuntime.curl = startCurl()
+  useGameStore.getState().setActivity({ kind: 'curl' })
+  useGameStore.getState().toast('One press each time the marker crosses the green. A miss costs the next pass. Go!')
+  sound.play('click')
+  console.info('lab.curl.started')
 }
 
 function Dumbbell() {
@@ -344,7 +347,11 @@ function finishCurl(completed: boolean): void {
   activityRuntime.curl = null
   const store = useGameStore.getState()
   store.setActivity(null)
-  if (curl === null || !completed) {
+  if (curl === null) {
+    return
+  }
+  console.info('lab.curl.ended', { completed, reps: curl.reps, misses: curl.misses, elapsed: curl.elapsed })
+  if (!completed) {
     return
   }
   const result = store.recordResult('curl', curl.reps)

@@ -3,7 +3,7 @@ import { useGameStore } from '../../state/gameStore'
 import { input } from '../input/input'
 import { activityRuntime } from '../hobbies/activityRuntime'
 import { handForMove, ROUTES } from '../hobbies/climbing'
-import { greenZone, SET_SECONDS } from '../hobbies/curl'
+import { greenZone, markerPosition, passCanScore, SET_SECONDS } from '../hobbies/curl'
 import { LAP_RINGS } from '../placements'
 import { runtime } from '../runtime'
 import { RECORD_NAMES, formatSeconds } from './records'
@@ -117,11 +117,13 @@ function CurlHud() {
     }
     const [low, high] = greenZone(curl.reps)
     if (marker.current !== null) {
-      marker.current.style.left = `${curl.marker * 100}%`
+      marker.current.style.left = `${markerPosition(curl) * 100}%`
     }
     if (zone.current !== null) {
       zone.current.style.left = `${low * 100}%`
       zone.current.style.width = `${(high - low) * 100}%`
+      // The green fades while the marker's pass can't score (it already has, or a miss spent it).
+      zone.current.style.opacity = passCanScore(curl) ? '1' : '0.3'
     }
     if (reps.current !== null) {
       reps.current.textContent = `${curl.reps} reps`
@@ -140,7 +142,9 @@ function CurlHud() {
         <div ref={zone} className="absolute inset-y-0 rounded-full bg-[#39d98a]/70" />
         <div ref={marker} className="absolute top-1/2 h-8 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_white]" />
       </div>
-      <p className="mt-2 font-mono text-[0.7rem] text-white/60">{isTouch ? 'Tap Curl when the marker is in the green' : 'Space, E or click when the marker is in the green · Q to stop'}</p>
+      <p className="mt-2 font-mono text-[0.7rem] text-white/60">
+        {isTouch ? 'Tap Curl in the green, once per pass · a miss costs the next pass' : 'Space, E or click in the green, once per pass · a miss costs the next pass · Q to stop'}
+      </p>
       {isTouch ? (
         <div className="mt-3 flex gap-2">
           <ActivityButton label="Curl!" wide onPress={() => (input.actionRequested = true)} testId="curl-button" />
