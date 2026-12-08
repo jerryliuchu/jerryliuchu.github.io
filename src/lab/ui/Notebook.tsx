@@ -8,35 +8,37 @@ import {
   addAction,
   addPage,
   isFirstStorageUnavailableNotice,
-  canAddAction,
   canAddPage,
   canUndo,
   clearPage,
   currentPage,
+  ERASER_WIDTH,
+  FIRST_LANGUAGE,
+  INKS,
   LANGUAGE_TAGS,
   MAX_PAGES,
+  MAX_TEXT_LENGTH,
+  onNotebookSavedElsewhere,
   PAGE_HEIGHT,
   PAGE_WIDTH,
   pageIsBlank,
+  penWidth,
   readNotebook,
   saveNotebook,
   setText,
   showsLegacyDrawing,
   STARTER_WORDS,
+  takeSavedElsewhere,
   turnTo,
   undo,
+  visibleActions,
   type EraserStroke,
   type LanguageNotebook,
   type PenStroke,
 } from '../notebook'
-import { drawActions, drawStrokeSegments, ERASER_WIDTH, paintPaper, PAPER_COLOR } from '../notebookInk'
+import { drawStrokeSegments, InkLayer, paintPaper, PAPER_COLOR } from '../notebookInk'
 import { Panel } from './Panel'
 
-const INKS = [
-  { name: 'Ink', color: '#1b2a3a' },
-  { name: 'Blue', color: '#1f6fd1' },
-  { name: 'Red', color: '#d1453b' },
-]
 /** Points closer together than this (in page units) add nothing visible, so they are not stored. */
 const MIN_POINT_SPACING = 1.5
 const TEXT_SAVE_DELAY_MS = 300
@@ -59,7 +61,7 @@ type Tool = { kind: 'pen'; color: string } | { kind: 'eraser' }
  */
 export function Notebook() {
   const languages = HOBBIES.languages
-  const [language, setLanguage] = useState(languages[0]?.name ?? 'English')
+  const [language, setLanguage] = useState(FIRST_LANGUAGE)
   const station = hobbyStation('languages')
   return (
     <Panel kicker="Training Facility · Language notebook" title="Language notebook" wide testId="notebook">
@@ -97,7 +99,7 @@ function NotebookEditor({ language }: { language: string }) {
   const [initialNotebook] = useState(() => readNotebook(language))
   const notebook = useRef<LanguageNotebook>(initialNotebook)
   const [, setRevision] = useState(0)
-  const [tool, setTool] = useState<Tool>({ kind: 'pen', color: INKS[0]!.color })
+  const [tool, setTool] = useState<Tool>({ kind: 'pen', color: INKS[0].color })
   const [text, setTextValue] = useState(currentPage(notebook.current).text)
   const textRef = useRef(text)
   textRef.current = text
@@ -107,9 +109,13 @@ function NotebookEditor({ language }: { language: string }) {
   const paper = useRef<HTMLCanvasElement>(null)
   const ink = useRef<HTMLCanvasElement>(null)
   const stroke = useRef<{ pointerId: number; stroke: PenStroke | EraserStroke } | null>(null)
+  /** Another tab saved this notebook while a stroke was in progress; it is read back once the stroke ends. */
+  const reloadAfterStroke = useRef(false)
+  const toldReloaded = useRef(false)
   const [pageWidthOnScreen, setPageWidthOnScreen] = useState(PAGE_WIDTH)
   const pendingText = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pixelRatio = useRef(Math.min(window.devicePixelRatio || 1, 2)).current
+  const [inkLayer] = useState(() => new InkLayer(pixelRatio))
   const page = currentPage(notebook.current)
   const legacyImage = useLegacyImage(showsLegacyDrawing(page) ? page.legacyDrawing : null)
   const words = STARTER_WORDS[language] ?? []
@@ -138,6 +144,45 @@ function NotebookEditor({ language }: { language: string }) {
   }
   const flushTextOnClose = useRef(flushText)
   flushTextOnClose.current = flushText
+
+  /**
+   * Picks up what another tab saved, so this tab's next save doesn't write over it. This tab stays on its page, and
+   * text typed here that isn't saved yet is kept and saved on top.
+   */
+  const reloadSavedElsewhere = () => {
+    if (stroke.current !== null) {
+      reloadAfterStroke.current = true
+      return
+    }
+    reloadAfterStroke.current = false
+    const unsavedText = pendingText.current === null ? null : textRef.current
+    const next = takeSavedElsewhere(readNotebook(language), notebook.current.currentPage, unsavedText)
+    if (pendingText.current !== null) {
+      clearTimeout(pendingText.current)
+      pendingText.current = null
+      commit(next)
+    } else {
+      notebook.current = next
+      setRevision((revision) => revision + 1)
+      setTextValue(currentPage(next).text)
+    }
+    console.info('lab.notebook.reloadedFromOtherTab', { language, page: notebook.current.currentPage + 1, of: notebook.current.pages.length })
+    if (!toldReloaded.current) {
+      toldReloaded.current = true
+      useGameStore.getState().toast('This notebook is open in another tab too, so it now shows what you wrote there.')
+    }
+  }
+  const reloadSavedElsewhereLatest = useRef(reloadSavedElsewhere)
+  reloadSavedElsewhereLatest.current = reloadSavedElsewhere
+  useEffect(
+    () =>
+      onNotebookSavedElsewhere((saved) => {
+        if (saved === null || saved === language) {
+          reloadSavedElsewhereLatest.current()
+        }
+      }),
+    [language],
+  )
 
   /** A short page-turn: the page swings in from the side it came from (skipped for reduced motion). */
   const animateTurn = (direction: 'next' | 'previous') => {
@@ -204,19 +249,16 @@ function NotebookEditor({ language }: { language: string }) {
       paintPaper(context, pixelRatio)
     }
   }, [pixelRatio])
-  // Keyed on the page's actions rather than the page, so a text save doesn't replay the ink.
+  // Keyed on the page's actions rather than the page, so a text save doesn't touch the ink. A finished stroke is
+  // already on the canvas (it was drawn as the pointer moved), so only undo, clear and page turns replay the page.
   const pageActions = page.actions
   useEffect(() => {
     const context = ink.current?.getContext('2d')
     if (context === null || context === undefined) {
       return
     }
-    context.clearRect(0, 0, PAGE_WIDTH * pixelRatio, PAGE_HEIGHT * pixelRatio)
-    if (legacyImage !== null) {
-      context.drawImage(legacyImage, 0, 0, PAGE_WIDTH * pixelRatio, PAGE_HEIGHT * pixelRatio)
-    }
-    drawActions(context, actionsAfterLastClear(pageActions), pixelRatio)
-  }, [pageActions, legacyImage, pixelRatio, inkRedraws])
+    inkLayer.draw(context, actionsAfterLastClear(pageActions), legacyImage)
+  }, [pageActions, legacyImage, inkLayer, inkRedraws])
 
   // Ctrl/Cmd+Z undoes the last stroke and PageUp/PageDown turn pages; the text box keeps its own undo.
   useEffect(() => {
@@ -278,8 +320,7 @@ function NotebookEditor({ language }: { language: string }) {
     if (tool.kind === 'eraser') {
       return ERASER_WIDTH
     }
-    const pressure = sample.pointerType === 'pen' ? sample.pressure : 0.5
-    return Math.round((3 + pressure * 7) * 10) / 10
+    return penWidth(sample.pointerType === 'pen' ? sample.pressure : 0.5)
   }
   const finishStroke = (event: React.PointerEvent) => {
     const active = stroke.current
@@ -287,15 +328,22 @@ function NotebookEditor({ language }: { language: string }) {
       return
     }
     stroke.current = null
-    const finished = active.stroke
-    if (!canAddAction(notebook.current)) {
+    const tookOtherTabsWork = reloadAfterStroke.current
+    if (tookOtherTabsWork) {
+      reloadSavedElsewhere()
+    }
+    const next = addAction(notebook.current, active.stroke)
+    if (next === notebook.current) {
       // Too many strokes on one page: drop this one (redrawn away) and point to a fresh page.
       setInkRedraws((count) => count + 1)
       useGameStore.getState().toast('This page is full. Start a new page to keep writing.')
       console.warn('lab.notebook.pageFull', { language, page: pageNumber })
       return
     }
-    commit(addAction(notebook.current, finished))
+    commit(next)
+    if (!tookOtherTabsWork) {
+      inkLayer.markShown(visibleActions(currentPage(next)), legacyImage)
+    }
   }
 
   return (
@@ -323,6 +371,7 @@ function NotebookEditor({ language }: { language: string }) {
               const started: PenStroke | EraserStroke =
                 tool.kind === 'eraser' ? { tool: 'eraser', points: [point.x, point.y, width] } : { tool: 'pen', color: tool.color, points: [point.x, point.y, width] }
               stroke.current = { pointerId: event.pointerId, stroke: started }
+              inkLayer.invalidate()
               const context = event.currentTarget.getContext('2d')
               if (context !== null) {
                 drawStrokeSegments(context, started, pixelRatio, 0)
@@ -429,6 +478,7 @@ function NotebookEditor({ language }: { language: string }) {
           <textarea
             lang={tag}
             value={text}
+            maxLength={MAX_TEXT_LENGTH}
             rows={2}
             className="mt-1 block w-full rounded-xl border border-lab-line bg-lab-panel px-3 py-2 text-base font-normal"
             placeholder={words[0]?.word}
@@ -442,6 +492,11 @@ function NotebookEditor({ language }: { language: string }) {
             onBlur={flushText}
           />
         </label>
+        {text.length >= MAX_TEXT_LENGTH ? (
+          <p className="mt-1 text-xs text-lab-muted" data-testid="notebook-text-full">
+            This page's text is full. Start a new page to keep typing.
+          </p>
+        ) : null}
       </div>
       <div>
         <h3 className="lab-kicker">Try writing</h3>

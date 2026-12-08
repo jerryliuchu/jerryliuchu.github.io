@@ -6,8 +6,6 @@ export const PAPER_COLOR = '#fbf7ee'
 const RULE_COLOR = 'rgba(31, 111, 209, 0.16)'
 const RULE_SPACING = 70
 const RULE_MARGIN = 30
-/** Eraser strokes are much wider than pen strokes, like the end of a pencil. */
-export const ERASER_WIDTH = 30
 
 /** Cream paper with faint ruled lines. `scale` maps page coordinates to the canvas's pixels. */
 export function paintPaper(context: CanvasRenderingContext2D, scale: number): void {
@@ -33,6 +31,53 @@ export function drawActions(context: CanvasRenderingContext2D, actions: readonly
       drawStrokeSegments(context, action, scale, 0)
     }
   }
+}
+
+export type InkDraw = 'unchanged' | 'added' | 'replayed'
+
+/**
+ * Remembers what an ink canvas shows, so a page that only gained strokes gets just those drawn instead of a replay of
+ * every stroke on it. Strokes are compared by identity: the notebook's functions keep the stroke objects they don't
+ * change.
+ */
+export class InkLayer {
+  private shows: { actions: readonly PageAction[]; picture: CanvasImageSource | null } | null = null
+
+  /** `scale` maps page coordinates to the canvas's pixels. */
+  constructor(private readonly scale: number) {}
+
+  /** Brings the canvas up to `actions`, drawn over `picture` (a first-version drawing) when there is one. */
+  draw(context: CanvasRenderingContext2D, actions: readonly PageAction[], picture: CanvasImageSource | null): InkDraw {
+    const shown = this.shows
+    this.shows = { actions, picture }
+    if (shown !== null && shown.picture === picture && startsWith(actions, shown.actions)) {
+      if (actions.length === shown.actions.length) {
+        return 'unchanged'
+      }
+      drawActions(context, actions.slice(shown.actions.length), this.scale)
+      return 'added'
+    }
+    context.clearRect(0, 0, PAGE_WIDTH * this.scale, PAGE_HEIGHT * this.scale)
+    if (picture !== null) {
+      context.drawImage(picture, 0, 0, PAGE_WIDTH * this.scale, PAGE_HEIGHT * this.scale)
+    }
+    drawActions(context, actions, this.scale)
+    return 'replayed'
+  }
+
+  /** The canvas already shows `actions`: the newest one was drawn as the pointer moved. */
+  markShown(actions: readonly PageAction[], picture: CanvasImageSource | null): void {
+    this.shows = { actions, picture }
+  }
+
+  /** Something was drawn on the canvas outside `draw` (a stroke in progress), so the next `draw` replays the page. */
+  invalidate(): void {
+    this.shows = null
+  }
+}
+
+function startsWith(actions: readonly PageAction[], prefix: readonly PageAction[]): boolean {
+  return prefix.length <= actions.length && prefix.every((action, index) => actions[index] === action)
 }
 
 /** Draws a stroke from point `fromPoint` onward, so a stroke in progress can be drawn one new segment at a time. */

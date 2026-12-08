@@ -10,7 +10,7 @@ import { consumeAction, consumeExit, input } from '../input/input'
 import { openPanel } from '../input/pointerLock'
 import { toLocal, toWorld, WINGS, wingFrame } from '../layout'
 import { currentPage, notebookSnapshot, PAGE_HEIGHT, PAGE_WIDTH, readNotebook, showsLegacyDrawing, subscribeNotebook, visibleActions } from '../notebook'
-import { drawActions, PAPER_COLOR } from '../notebookInk'
+import { InkLayer, PAPER_COLOR } from '../notebookInk'
 import { HOBBY_PLACES } from '../placements'
 import { clampFrameDelta, placePlayer, runtime } from '../runtime'
 import { drawWrapped, FONT } from '../textures/canvas'
@@ -534,6 +534,24 @@ function BasketballSystem() {
 
 // ── Languages ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The desk notebook's texture, and its right-hand page, where the open page's ink is shown. */
+const DESK_PIXELS: [number, number] = [768, 512]
+const DESK_PAGE = { left: DESK_PIXELS[0] / 2 + 16, top: 30, width: DESK_PIXELS[0] / 2 - 40 }
+const DESK_PAGE_HEIGHT = (DESK_PAGE.width * PAGE_HEIGHT) / PAGE_WIDTH
+
+/**
+ * The page's ink on its own canvas, so eraser strokes don't cut through the paper. It is kept between redraws: a new
+ * stroke is added to it, and only a different page (or undo, or clear) replays every stroke.
+ */
+function useDeskInk(): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D | null; layer: InkLayer } {
+  return useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.ceil(DESK_PAGE.width)
+    canvas.height = Math.ceil(DESK_PAGE_HEIGHT)
+    return { canvas, context: canvas.getContext('2d'), layer: new InkLayer(DESK_PAGE.width / PAGE_WIDTH) }
+  }, [])
+}
+
 /** The notebook on the desk shows the page left open in the notebook last saved (written in, or turned to). */
 function NotebookDesk() {
   const snapshot = useSyncExternalStore(subscribeNotebook, notebookSnapshot)
@@ -541,6 +559,7 @@ function NotebookDesk() {
   const page = currentPage(notebook)
   const pageNumber = notebook.currentPage + 1
   const drawing = showsLegacyDrawing(page) ? page.legacyDrawing : null
+  const deskInk = useDeskInk()
   const [x, y, z] = HOBBY_PLACES.notebook
   const { yaw } = HOBBY_PLACES.notebookDesk
   useEffect(() => {
@@ -553,7 +572,7 @@ function NotebookDesk() {
           <boxGeometry args={[0.78, 0.03, 0.52]} />
         </mesh>
         <CanvasPanel
-          pixels={[768, 512]}
+          pixels={DESK_PIXELS}
           size={[0.74, 0.49]}
           position={[0, 0.032, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
@@ -565,27 +584,17 @@ function NotebookDesk() {
             context.fillRect(0, 0, width, height)
             context.fillStyle = 'rgba(0,0,0,0.12)'
             context.fillRect(width / 2 - 2, 0, 4, height)
-            // The right-hand page: ink is replayed on its own layer so eraser strokes don't cut through the paper.
-            const pageWidth = width / 2 - 40
-            const pageHeight = (pageWidth * PAGE_HEIGHT) / PAGE_WIDTH
-            const inkLayer = document.createElement('canvas')
-            inkLayer.width = Math.ceil(pageWidth)
-            inkLayer.height = Math.ceil(pageHeight)
-            const ink = inkLayer.getContext('2d')
-            if (ink !== null) {
-              const picture = drawing === null ? undefined : images.get(drawing)
-              if (picture !== undefined) {
-                ink.drawImage(picture, 0, 0, pageWidth, pageHeight)
-              }
-              drawActions(ink, visibleActions(page), pageWidth / PAGE_WIDTH)
-              context.drawImage(inkLayer, width / 2 + 16, 30)
+            if (deskInk.context !== null) {
+              const picture = drawing === null ? null : (images.get(drawing) ?? null)
+              deskInk.layer.draw(deskInk.context, visibleActions(page), picture)
+              context.drawImage(deskInk.canvas, DESK_PAGE.left, DESK_PAGE.top)
             }
             // CanvasPanel reuses one context for every redraw, so text settings are set explicitly each time.
             context.font = `400 20px ${FONT.mono}`
             context.fillStyle = '#536273'
             context.textAlign = 'right'
             context.textBaseline = 'top'
-            context.fillText(`p. ${pageNumber}`, width - 28, 30 + pageHeight + 8)
+            context.fillText(`p. ${pageNumber}`, width - 28, DESK_PAGE.top + DESK_PAGE_HEIGHT + 8)
             context.textAlign = 'left'
             context.fillStyle = '#1b2a3a'
             context.font = `600 34px ${FONT.handwriting}`

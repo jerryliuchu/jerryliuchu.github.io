@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DoubleSide, MeshBasicMaterial, MeshLambertMaterial } from 'three'
 import { useGameStore } from '../../state/gameStore'
 import type { Vec3Tuple } from '../layout'
-import { createTextureCanvas, loadImage } from './canvas'
+import { createTextureCanvas, loadImages } from './canvas'
 
 export interface CanvasPanelProps {
   /** Texture size in pixels; keep the aspect ratio of `size`. */
@@ -79,30 +79,29 @@ const EMPTY_IMAGES: ReadonlyMap<string, HTMLImageElement> = new Map()
 
 /** Loads images by source; returns an empty map until all of them have loaded (or failed). */
 export function useLoadedImages(sources: readonly string[]): ReadonlyMap<string, HTMLImageElement> {
-  const key = sources.join('|')
+  // Callers build a new array every render, so the sources are kept until their contents change.
+  const [requested, setRequested] = useState(sources)
+  if (!sameSources(requested, sources)) {
+    setRequested(sources)
+  }
   const [loaded, setLoaded] = useState<ReadonlyMap<string, HTMLImageElement>>(EMPTY_IMAGES)
   useEffect(() => {
-    if (key === '') {
+    if (requested.length === 0) {
       return
     }
     let cancelled = false
-    Promise.allSettled(key.split('|').map(async (source) => [source, await loadImage(source)] as const)).then((results) => {
-      if (cancelled) {
-        return
+    loadImages(requested).then((images) => {
+      if (!cancelled) {
+        setLoaded(images)
       }
-      const map = new Map<string, HTMLImageElement>()
-      for (const result of results) {
-        if (result.status === 'fulfilled') {
-          map.set(result.value[0], result.value[1])
-        } else {
-          console.warn('lab.texture.imageFailed', { reason: String(result.reason) })
-        }
-      }
-      setLoaded(map)
     })
     return () => {
       cancelled = true
     }
-  }, [key])
+  }, [requested])
   return loaded
+}
+
+function sameSources(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((source, index) => second[index] === source)
 }
