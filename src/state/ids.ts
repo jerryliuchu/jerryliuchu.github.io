@@ -48,17 +48,8 @@ export const RECORD_IDS = [
 ] as const
 export type RecordId = (typeof RECORD_IDS)[number]
 
-/** Lower is better for times; higher is better for reps and streaks. */
-export const RECORD_DIRECTION: Record<RecordId, 'lower' | 'higher'> = {
-  'course:catwalks': 'lower',
-  'course:training': 'lower',
-  'course:maintenance': 'lower',
-  lap: 'lower',
-  'climb:green': 'lower',
-  'climb:blue': 'lower',
-  'climb:red': 'lower',
-  curl: 'higher',
-  basketball: 'higher',
+export function isRecordId(value: unknown): value is RecordId {
+  return RECORD_IDS.some((id) => id === value)
 }
 
 export const DATA_CORE_IDS = [
@@ -72,6 +63,10 @@ export const DATA_CORE_IDS = [
   'core:maintenance',
 ] as const
 export type DataCoreId = (typeof DATA_CORE_IDS)[number]
+
+export function isDataCoreId(value: unknown): value is DataCoreId {
+  return DATA_CORE_IDS.some((id) => id === value)
+}
 
 /** How many different data cores `collected` holds, ignoring duplicates and anything that isn't a core. */
 export function countFoundCores(collected: readonly string[]): number {

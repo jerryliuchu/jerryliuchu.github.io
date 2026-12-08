@@ -29,8 +29,12 @@ export function readStored<T>(key: string, fallback: T, isValid: (value: unknown
 
 /** Reports whether the value was kept, so callers that hold the visitor's own work can tell them when it wasn't. */
 export function writeStored(key: string, value: unknown): WriteResult {
+  return writeStoredText(key, JSON.stringify(value))
+}
+
+function writeStoredText(key: string, text: string): WriteResult {
   try {
-    window.localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value))
+    window.localStorage.setItem(STORAGE_PREFIX + key, text)
     return 'saved'
   } catch (error) {
     const result = isQuotaError(error) ? 'full' : 'unavailable'
@@ -52,15 +56,54 @@ export function removeStored(key: string): void {
   }
 }
 
-export function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+/**
+ * What a key holds, for callers that keep the good entries of a damaged value instead of discarding all of it:
+ * nothing, a parsed JSON value (with the text it came from), text that isn't JSON, or nothing readable at all
+ * (storage blocked).
+ */
+export type StoredValue =
+  | { kind: 'missing' }
+  | { kind: 'parsed'; value: unknown; raw: string }
+  | { kind: 'unreadable'; raw: string }
+  | { kind: 'unavailable' }
+
+export function readStoredValue(key: string): StoredValue {
+  let raw: string | null
+  try {
+    raw = window.localStorage.getItem(STORAGE_PREFIX + key)
+  } catch (error) {
+    console.warn('storage.read.failed', { key, error })
+    return { kind: 'unavailable' }
+  }
+  return parseStoredValue(key, raw)
 }
 
-export function isNumberRecord(value: unknown): value is Record<string, number> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.values(value).every((item) => typeof item === 'number' && Number.isFinite(item))
-  )
+/** Parses the text a key holds, such as a storage event's newValue from another tab. */
+export function parseStoredValue(key: string, raw: string | null): StoredValue {
+  if (raw === null) {
+    return { kind: 'missing' }
+  }
+  try {
+    const value: unknown = JSON.parse(raw)
+    return { kind: 'parsed', value, raw }
+  } catch (error) {
+    console.warn('storage.read.unreadable', { key, length: raw.length, error })
+    return { kind: 'unreadable', raw }
+  }
+}
+
+/** A JSON object (not an array or null), the shape of every stored record of named fields. */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Keeps `raw` exactly as it was stored under "<key>:unreadable", for a value the lab can't use, so the next save to
+ * the key never destroys the only copy of it.
+ */
+export function keepUnreadableCopy(key: string, raw: string): WriteResult {
+  const copyKey = `${key}:unreadable`
+  const result = writeStoredText(copyKey, raw)
+  console.warn('storage.read.keptUnreadableCopy', { key, copyKey, length: raw.length, result })
+  return result
 }

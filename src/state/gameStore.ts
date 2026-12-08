@@ -1,17 +1,10 @@
 import { create } from 'zustand'
 import type { HobbyStationId } from '../content/schema'
-import {
-  DATA_CORE_IDS,
-  RECORD_DIRECTION,
-  RECORD_IDS,
-  type DataCoreId,
-  type DeckId,
-  type RecordId,
-  type WingId,
-  type ZoneId,
-} from './ids'
+import { countFoundCores, type DataCoreId, type DeckId, type RecordId, type WingId, type ZoneId } from './ids'
+import { isTampered, tamperReason } from './integrity'
+import { isPlainObject, keepUnreadableCopy, readStoredValue, writeStored, type WriteResult } from './persistence'
+import { clearProgress, followProgressElsewhere, loadProgress, saveCore, savedBests, savedCores, saveRecord } from './progress'
 import { applyTheme, readTheme, saveTheme, type Theme } from '../theme/theme'
-import { isNumberRecord, isStringArray, readStored, removeStored, writeStored } from './persistence'
 
 /**
  * The lab's UI state: what is open, what the player is doing, and what they have achieved. Anything that changes
@@ -93,6 +86,10 @@ interface GameState {
   target: Target | null
   zone: ZoneId
   slideIndex: Record<DeckId, number>
+  /**
+   * Data cores found and personal bests, as shown. They are copies of the saved progress (src/state/progress.ts),
+   * which is what saving and "new best" go by, so writing different values here changes only what is on screen.
+   */
   collected: readonly DataCoreId[]
   bests: Readonly<Partial<Record<RecordId, number>>>
   settings: Settings
@@ -105,7 +102,10 @@ interface GameState {
   isTouch: boolean
   /** Light or dark, shared with the Quick view through src/theme/theme.ts (not part of `settings`). */
   theme: Theme
-  /** Goes up by one on every "Reset progress", so per-visit game state (like a basketball streak) can start over too. */
+  /**
+   * Goes up on every "Reset progress", here or in another open tab, so per-visit game state (like a basketball
+   * streak) can start over too.
+   */
   progressEpoch: number
 
   enter(): void
@@ -137,39 +137,81 @@ interface GameState {
 }
 
 const SETTINGS_KEY = 'settings'
-const COLLECTED_KEY = 'collected'
-const BESTS_KEY = 'bests'
 export const NOTEBOOK_KEY_PREFIX = 'notebook:'
 
+/** The look-speed slider's range (PauseMenu); a stored speed outside it is pulled back in. */
+export const LOOK_SENSITIVITY_MIN = 0.4
+export const LOOK_SENSITIVITY_MAX = 2.5
+
 const DEFAULT_SETTINGS: Settings = { sound: true, quality: 'auto', lookSensitivity: 1 }
+const QUALITIES: readonly Quality[] = ['auto', 'low', 'high']
 
-function isSettings(value: unknown): value is Settings {
-  if (typeof value !== 'object' || value === null) {
-    return false
+function isQuality(value: unknown): value is Quality {
+  return QUALITIES.some((quality) => quality === value)
+}
+
+/** Settings from a stored or requested value, field by field: a bad field gets its default and the others stay. */
+function settingsFrom(value: Record<string, unknown>): Settings {
+  const { sound, quality, lookSensitivity } = value
+  const settings: Settings = {
+    sound: typeof sound === 'boolean' ? sound : DEFAULT_SETTINGS.sound,
+    quality: isQuality(quality) ? quality : DEFAULT_SETTINGS.quality,
+    lookSensitivity:
+      typeof lookSensitivity === 'number' && Number.isFinite(lookSensitivity)
+        ? Math.min(LOOK_SENSITIVITY_MAX, Math.max(LOOK_SENSITIVITY_MIN, lookSensitivity))
+        : DEFAULT_SETTINGS.lookSensitivity,
   }
-  const candidate = value as Partial<Settings>
-  return (
-    typeof candidate.sound === 'boolean' &&
-    (candidate.quality === 'auto' || candidate.quality === 'low' || candidate.quality === 'high') &&
-    typeof candidate.lookSensitivity === 'number' &&
-    candidate.lookSensitivity >= 0.25 &&
-    candidate.lookSensitivity <= 3
-  )
+  const fixed = (['sound', 'quality', 'lookSensitivity'] as const).filter((field) => value[field] !== settings[field])
+  if (fixed.length > 0) {
+    console.warn('lab.settings.fieldsFixed', { fields: fixed.join(','), lookSensitivity: typeof lookSensitivity === 'number' ? lookSensitivity : typeof lookSensitivity })
+  }
+  return settings
 }
 
-function loadCollected(): DataCoreId[] {
-  const stored = readStored(COLLECTED_KEY, [], isStringArray)
-  return stored.filter((id): id is DataCoreId => (DATA_CORE_IDS as readonly string[]).includes(id))
+function loadSettings(): Settings {
+  const stored = readStoredValue(SETTINGS_KEY)
+  if (stored.kind === 'missing' || stored.kind === 'unavailable') {
+    return DEFAULT_SETTINGS
+  }
+  if (stored.kind === 'unreadable' || !isPlainObject(stored.value)) {
+    keepUnreadableCopy(SETTINGS_KEY, stored.raw)
+    return DEFAULT_SETTINGS
+  }
+  return settingsFrom(stored.value)
 }
 
-function loadBests(): Partial<Record<RecordId, number>> {
-  const stored = readStored(BESTS_KEY, {}, isNumberRecord)
-  return Object.fromEntries(
-    Object.entries(stored).filter(([id]) => (RECORD_IDS as readonly string[]).includes(id)),
-  ) as Partial<Record<RecordId, number>>
+/** Things the store tells the visitor about their progress, each at most once a visit so they never pile up. */
+type Notice = 'records-paused' | 'impossible-result' | 'storage-full' | 'storage-unavailable'
+
+const NOTICE_TEXT: Record<Notice, string> = {
+  'records-paused': 'Records are paused for this visit. Reload the page to set new ones.',
+  'impossible-result': "That result is outside what the game allows, so it wasn't saved.",
+  'storage-full': "This browser's storage is full, so progress isn't being saved.",
+  'storage-unavailable': "This browser isn't saving site data, so progress lasts only until you leave.",
+}
+
+const shownNotices = new Set<Notice>()
+
+function noticeOnce(notice: Notice, toast: (text: string) => void): void {
+  if (shownNotices.has(notice)) {
+    return
+  }
+  shownNotices.add(notice)
+  toast(NOTICE_TEXT[notice])
+}
+
+/** Tells the visitor once when progress stops being saved; `null` means nothing needed writing. */
+function noticeWriteProblem(write: WriteResult | null, toast: (text: string) => void): void {
+  if (write === 'full') {
+    noticeOnce('storage-full', toast)
+  } else if (write === 'unavailable') {
+    noticeOnce('storage-unavailable', toast)
+  }
 }
 
 let nextToastId = 1
+
+loadProgress()
 
 export const useGameStore = create<GameState>()((set, get) => ({
   phase: 'start',
@@ -181,9 +223,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
   target: null,
   zone: 'hub',
   slideIndex: { work: 0, projects: 0 },
-  collected: loadCollected(),
-  bests: loadBests(),
-  settings: readStored(SETTINGS_KEY, DEFAULT_SETTINGS, isSettings),
+  collected: savedCores(),
+  bests: savedBests(),
+  settings: loadSettings(),
   tourStop: null,
   travel: null,
   toasts: [],
@@ -216,30 +258,37 @@ export const useGameStore = create<GameState>()((set, get) => ({
   stepSlide: (deck, delta, deckSize) =>
     set((state) => ({ slideIndex: { ...state.slideIndex, [deck]: wrapIndex(state.slideIndex[deck] + delta, deckSize) } })),
   collect: (id) => {
-    if (get().collected.includes(id)) {
+    const outcome = saveCore(id)
+    set({ collected: savedCores() })
+    if (!outcome.added) {
       return false
     }
-    const collected = [...get().collected, id]
-    set({ collected })
-    writeStored(COLLECTED_KEY, collected)
-    console.info('lab.collectible.collected', { id, total: collected.length })
+    console.info('lab.collectible.collected', { id, total: countFoundCores(get().collected), write: outcome.write })
+    noticeWriteProblem(outcome.write, get().toast)
     return true
   },
   recordResult: (id, value) => {
-    const previous = get().bests[id] ?? null
-    const better = RECORD_DIRECTION[id] === 'lower' ? previous === null || value < previous : previous === null || value > previous
-    if (better) {
-      const bests = { ...get().bests, [id]: value }
-      set({ bests })
-      writeStored(BESTS_KEY, bests)
+    if (isTampered()) {
+      console.warn('lab.record.refused', { id, value, reason: 'tampered', tamperReason: tamperReason() ?? 'unknown' })
+      noticeOnce('records-paused', get().toast)
+      return { isNewBest: false, previous: savedBests()[id] ?? null, accepted: false }
     }
-    console.info('lab.record.result', { id, value, previous, isNewBest: better })
-    return { isNewBest: better, previous, accepted: true }
+    const outcome = saveRecord(id, value)
+    // Puts back the saved bests even if something else was written into the store.
+    set({ bests: savedBests() })
+    if (outcome.kind === 'impossible') {
+      console.warn('lab.record.refused', { id, value, reason: 'impossible' })
+      noticeOnce('impossible-result', get().toast)
+      return { isNewBest: false, previous: outcome.previous, accepted: false }
+    }
+    console.info('lab.record.result', { id, value, previous: outcome.previous, isNewBest: outcome.isNewBest, write: outcome.write })
+    noticeWriteProblem(outcome.write, get().toast)
+    return { isNewBest: outcome.isNewBest, previous: outcome.previous, accepted: true }
   },
   updateSettings: (settings) => {
-    const next = { ...get().settings, ...settings }
+    const next = settingsFrom({ ...get().settings, ...settings })
     set({ settings: next })
-    writeStored(SETTINGS_KEY, next)
+    noticeWriteProblem(writeStored(SETTINGS_KEY, next), get().toast)
   },
   toast: (text, tone = 'info') => {
     const toast: Toast = { id: nextToastId++, text, tone }
@@ -271,12 +320,20 @@ export const useGameStore = create<GameState>()((set, get) => ({
     set({ theme })
   },
   resetProgress: () => {
+    clearProgress()
     set((state) => ({ collected: [], bests: {}, progressEpoch: state.progressEpoch + 1 }))
-    removeStored(COLLECTED_KEY)
-    removeStored(BESTS_KEY)
     console.info('lab.progress.reset')
   },
 }))
+
+// Progress saved or reset in another tab shows up here too; a reset there starts this tab's per-visit games over.
+followProgressElsewhere((change) => {
+  useGameStore.setState((state) => ({
+    collected: savedCores(),
+    bests: savedBests(),
+    progressEpoch: change === 'reset' ? state.progressEpoch + 1 : state.progressEpoch,
+  }))
+})
 
 export function wrapIndex(index: number, size: number): number {
   if (size <= 0) {
