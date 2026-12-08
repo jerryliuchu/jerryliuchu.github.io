@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useGameStore } from '../../state/gameStore'
-import { DATA_CORE_IDS } from '../../state/ids'
+import { countFoundCores, DATA_CORE_IDS } from '../../state/ids'
 import { runtime } from '../runtime'
 import { Minimap } from './map/Minimap'
 import { useAnimationFrame } from './useAnimationFrame'
@@ -61,7 +61,7 @@ function Prompt() {
 }
 
 function CoreCounter() {
-  const collected = useGameStore((state) => state.collected.length)
+  const found = useGameStore((state) => countFoundCores(state.collected))
   const mapOpen = useGameStore((state) => state.mapOpen)
   // The open map shows the count itself, and on phones this chip would sit on the map's corner.
   if (mapOpen) {
@@ -74,7 +74,7 @@ function CoreCounter() {
       title="Data cores found"
     >
       <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rotate-45 bg-lab-cyan shadow-[0_0_8px_rgba(18,198,227,0.9)]" />
-      {collected} / {DATA_CORE_IDS.length}
+      {found} / {DATA_CORE_IDS.length}
     </div>
   )
 }

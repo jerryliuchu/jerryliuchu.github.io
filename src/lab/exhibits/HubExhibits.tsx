@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, MeshBasicMaterial, type Group } from 'three'
 import { PROFILE } from '../../content'
 import { useGameStore } from '../../state/gameStore'
-import { DATA_CORE_IDS, WING_IDS, WING_NAMES, WING_SUBTITLES } from '../../state/ids'
+import { allCoresFound, countFoundCores, DATA_CORE_IDS, WING_IDS, WING_NAMES, WING_SUBTITLES } from '../../state/ids'
 import { sound } from '../audio/sound'
 import { openMap, openPanel } from '../input/pointerLock'
 import { CORRIDOR, DEG, HUB, LOBBY_FRAME, polar, toWorld, VAULT, WINGS } from '../layout'
@@ -180,22 +180,22 @@ function WelcomeKiosk() {
 }
 
 function VaultPanel() {
-  const collected = useGameStore((state) => state.collected.length)
+  const found = useGameStore((state) => countFoundCores(state.collected))
+  const unlocked = useGameStore((state) => allCoresFound(state.collected))
   const total = DATA_CORE_IDS.length
   const position = useMemo(() => toWorld(LOBBY_FRAME, LOBBY_PLACES.vaultPanel.position), [])
-  const unlocked = collected >= total
   return (
     <>
       <group position={position} rotation-y={LOBBY_FRAME.yaw + FACE_RIGHT}>
         <CanvasPanel
           pixels={[512, 384]}
           size={[0.9, 0.675]}
-          version={collected}
+          version={found}
           draw={(context, width, height) =>
             drawTerminal(context, width, height, {
               kicker: 'Vault',
               title: unlocked ? 'Unlocked' : 'Sealed',
-              body: `${collected} of ${total} data cores found.`,
+              body: `${found} of ${total} data cores found.`,
               accent: unlocked ? SHARED_COLORS.glowCyan : SHARED_COLORS.glowGold,
             })
           }

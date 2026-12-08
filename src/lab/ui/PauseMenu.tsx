@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PROFILE } from '../../content'
-import { useGameStore, type Quality } from '../../state/gameStore'
+import { LOOK_SENSITIVITY_MAX, LOOK_SENSITIVITY_MIN, useGameStore, type Quality } from '../../state/gameStore'
 import { THEMES } from '../../theme/theme'
 import { RECORD_IDS } from '../../state/ids'
 import { closePanelAndResume, openMap } from '../input/pointerLock'
@@ -90,8 +90,8 @@ export function PauseMenu() {
           <span>Look speed</span>
           <input
             type="range"
-            min="0.4"
-            max="2.5"
+            min={LOOK_SENSITIVITY_MIN}
+            max={LOOK_SENSITIVITY_MAX}
             step="0.1"
             value={settings.lookSensitivity}
             onChange={(event) => updateSettings({ lookSensitivity: Number(event.target.value) })}

@@ -3,7 +3,7 @@ import { EDUCATION, FAITH, HOBBIES, hobbyStation, PATENT, PROFILE, SKILLS, VAULT
 import type { HobbyStationId } from '../../content/schema'
 import { Text } from '../../quick/QuickView'
 import { useGameStore, type InfoTopic } from '../../state/gameStore'
-import { DATA_CORE_IDS, type RecordId } from '../../state/ids'
+import { countFoundCores, DATA_CORE_IDS, type RecordId } from '../../state/ids'
 import { openMap, openPanel } from '../input/pointerLock'
 import { Panel } from './Panel'
 import { formatRecord, STATION_RECORDS } from './records'
@@ -271,11 +271,11 @@ function VaultPanel() {
 }
 
 function VaultLockedPanel() {
-  const collected = useGameStore((state) => state.collected.length)
+  const found = useGameStore((state) => countFoundCores(state.collected))
   return (
     <Panel kicker="Security door" title="The vault is sealed">
       <p className="leading-relaxed">
-        It opens for visitors who find all {DATA_CORE_IDS.length} data cores hidden around the lab. You have found {collected}.
+        It opens for visitors who find all {DATA_CORE_IDS.length} data cores hidden around the lab. You have found {found}.
       </p>
       <p className="mt-3 text-sm text-lab-muted">
         Look up high: on shelves, cabinets and racks, at the top of the climbing wall, and at the end of each parkour course.

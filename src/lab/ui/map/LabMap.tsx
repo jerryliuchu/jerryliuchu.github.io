@@ -1,5 +1,5 @@
 import { useGameStore } from '../../../state/gameStore'
-import { DATA_CORE_IDS } from '../../../state/ids'
+import { countFoundCores, DATA_CORE_IDS } from '../../../state/ids'
 import { closeMap } from '../../input/pointerLock'
 import { TOUR_STOPS } from '../../systems/tour'
 import { FloorPlan, FULL_PLAN_VIEWBOX, PlayerMarker } from './FloorPlan'
@@ -13,7 +13,7 @@ import { travelTo } from './travel'
 export function LabMap() {
   const mapOpen = useGameStore((state) => state.mapOpen)
   const zone = useGameStore((state) => state.zone)
-  const collected = useGameStore((state) => state.collected.length)
+  const found = useGameStore((state) => countFoundCores(state.collected))
   const isTouch = useGameStore((state) => state.isTouch)
   if (!mapOpen) {
     return null
@@ -63,7 +63,7 @@ export function LabMap() {
             ))}
           </ol>
           <p className={`font-mono text-xs text-white/65 ${isTouch ? '' : 'mt-auto'}`}>
-            Data cores found: {collected} / {DATA_CORE_IDS.length}
+            Data cores found: {found} / {DATA_CORE_IDS.length}
           </p>
         </div>
       </section>
