@@ -2,6 +2,7 @@
 // Jerry to confirm wording. Run with `npm run content:todo`.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { placeholderCalls } from './placeholderNotes.mjs'
 
 const CONTENT = 'src/content'
 const placeholders = []
@@ -10,7 +11,7 @@ for (const file of readdirSync(CONTENT).filter((name) => name.endsWith('.ts'))) 
   const lines = readFileSync(join(CONTENT, file), 'utf8').split('\n')
   lines.forEach((line, index) => {
     const location = `${CONTENT}/${file}:${index + 1}`
-    for (const match of line.matchAll(/placeholder\(\s*'([^']+)'\s*\)/g)) {
+    for (const match of line.matchAll(placeholderCalls())) {
       placeholders.push(`${location}  ${match[1]}`)
     }
     if (line.includes('✎')) {

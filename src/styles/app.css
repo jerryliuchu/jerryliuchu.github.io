@@ -206,6 +206,24 @@
   display: none;
 }
 
+/*
+ * A page that another site shows in a frame (marked .framed by the frame guard in scripts/pageSecurity.ts) shows only
+ * a link to open it in its own tab, so that site can't steer clicks onto the lab's buttons. The notice is hidden by
+ * its inline style everywhere else, including without JavaScript or this stylesheet.
+ */
+.framed body > :not(.lab-framed-notice) {
+  display: none !important;
+}
+.framed .lab-framed-notice {
+  display: grid !important;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  min-height: 100vh;
+  padding: 1.25rem;
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
