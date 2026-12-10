@@ -16,7 +16,7 @@ import { REST_SECONDS } from '../../src/lab/hobbies/basketballGame'
 import { toLocal, toWorld, wingFrame, type Vec3Tuple } from '../../src/lab/layout'
 import { DEFAULT_TUNING } from '../../src/lab/physics/playerController'
 import { HOBBY_PLACES } from '../../src/lab/placements'
-import { FRAME_RATES, FREE_THROW_FEET, jitter, lookingAt, PITCH_LIMIT, RIM, seededRandom, stanceAim, type Stance } from './support/basketball-shooter'
+import { FRAME_RATES, FREE_THROW_FEET, jitter, launchAtSpeed, lookingAt, PITCH_LIMIT, RIM, seededRandom, stanceAim, type Stance } from './support/basketball-shooter'
 
 /** The ball's physics (src/lab/hobbies/basketball.ts): where a shot leaves the hand, and what the ball notes on the way. */
 
@@ -46,8 +46,9 @@ function fly(ball: Ball, fps: number, seconds = 4): Flight {
   return { ball, events, restingBeforeThrough }
 }
 
-function shoot(stance: Stance, charge: number, fps = 60, seconds = 4): Flight {
-  return fly(launchBall(stanceAim(stance), charge), fps, seconds)
+/** A shot released at `speed` m/s: the scenarios below name the speed their ball physics needs. */
+function shoot(stance: Stance, speed: number, fps = 60, seconds = 4): Flight {
+  return fly(launchAtSpeed(stanceAim(stance), speed), fps, seconds)
 }
 
 describe('aimShot', () => {
@@ -136,7 +137,7 @@ describe('launchPoint', () => {
 
 describe('what a ball notes about its path', () => {
   it('a free throw that goes in came down from above, in front of the board', () => {
-    const { ball } = shoot({ ...lookingAt(FREE_THROW_FEET, RIM), pitch: 0.8 }, 39 / 96)
+    const { ball } = shoot({ ...lookingAt(FREE_THROW_FEET, RIM), pitch: 0.8 }, 8.14)
     expect(ball.droppedThrough).toBe(true)
     expect(ball.roseThroughRing).toBe(false)
     expect(ball.wentBehindBoard).toBe(false)
@@ -147,7 +148,7 @@ describe('what a ball notes about its path', () => {
     const stance: Stance = { feet: [RIM[0], 0, AGAINST_BACK_WALL_Z], yaw: 0, pitch: PITCH_LIMIT }
     const aim = stanceAim(stance)
     expect(launchPoint(aim.eye, aim.hand)[2]).toBeLessThan(BOARD_BACK_Z)
-    const { ball } = shoot(stance, 0.5)
+    const { ball } = shoot(stance, 8.75)
     // Under the old rules this dropped in every time; the ball's notes are what rule it out.
     expect(ball.droppedThrough).toBe(true)
     expect(ball.wentBehindBoard).toBe(true)
@@ -155,7 +156,7 @@ describe('what a ball notes about its path', () => {
   })
 
   it('under the rim, looking straight up: a tapped ball goes up through the ring before it drops back through', () => {
-    const { ball } = shoot({ feet: [RIM[0] - 0.3, 0, RIM[2]], yaw: -Math.PI / 2, pitch: PITCH_LIMIT }, 0)
+    const { ball } = shoot({ feet: [RIM[0] - 0.3, 0, RIM[2]], yaw: -Math.PI / 2, pitch: PITCH_LIMIT }, 5.5)
     expect(ball.droppedThrough).toBe(true)
     expect(ball.roseThroughRing).toBe(true)
   })
@@ -172,7 +173,7 @@ describe('what a ball notes about its path', () => {
 
 describe('a ball coming to rest', () => {
   it('a free throw that wedges between the rim and the board rests there, and its rim sound plays only on real impacts', () => {
-    const flight = shoot({ ...lookingAt(FREE_THROW_FEET, RIM), pitch: 0.455 }, 0.5)
+    const flight = shoot({ ...lookingAt(FREE_THROW_FEET, RIM), pitch: 0.455 }, 8.75)
     const { ball } = flight
     expect(ball.droppedThrough).toBe(false)
     expect(ball.touchedFloor).toBe(false)
@@ -187,11 +188,11 @@ describe('a ball coming to rest', () => {
 
   it('a steep shot from 1 m that lands on top of the backboard rests there', () => {
     const feet: Vec3Tuple = [RIM[0], 0, RIM[2] + 1]
-    const { ball } = shoot({ ...lookingAt(feet, RIM), pitch: 1.385 }, 0.3)
+    const { ball } = shoot({ ...lookingAt(feet, RIM), pitch: 1.385 }, 7.45)
     expect(ball.droppedThrough).toBe(false)
     // The longest rest, before it slid off the back of the board.
     let longestRest = 0
-    const again = launchBall(stanceAim({ ...lookingAt(feet, RIM), pitch: 1.385 }), 0.3)
+    const again = launchAtSpeed(stanceAim({ ...lookingAt(feet, RIM), pitch: 1.385 }), 7.45)
     while (again.age < 4 && !again.touchedFloor) {
       stepBall(again, 1 / 60, [])
       longestRest = Math.max(longestRest, again.restingSeconds)
@@ -210,7 +211,8 @@ describe('a ball coming to rest', () => {
       const feet: Vec3Tuple = [RIM[0] + Math.sin(angle) * distance, 0, RIM[2] + Math.cos(angle) * distance]
       const base = lookingAt(feet, RIM)
       const stance: Stance = { feet, yaw: base.yaw + jitter(random, 0.06), pitch: 0.3 + random() * 1.15 }
-      const flight = shoot(stance, random(), [...FRAME_RATES, 240][index % 5]!)
+      // Every release speed a shot can have, from an uncharged set shot to a full jump shot.
+      const flight = shoot(stance, 5 + random() * 4.2, [...FRAME_RATES, 240][index % 5]!)
       if (flight.ball.droppedThrough) {
         through += 1
         touchedRimFirst += flight.events[0] === 'rim' ? 1 : 0

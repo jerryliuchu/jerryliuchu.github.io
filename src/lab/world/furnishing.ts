@@ -182,7 +182,8 @@ function furnishHobbies(builder: WorldBuilder): void {
   builder.box([rimX, 0.008, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [3.5, 0.008, boardZ - HOBBY_PLACES.freeThrowZ - 0.1], { color: builder.palette.courtKey, collide: false })
   for (let segment = 0; segment < 24; segment++) {
     const angle = Math.PI + (segment / 23) * Math.PI
-    builder.box([rimX + Math.cos(angle) * 6.0, 0.012, rimZ - Math.sin(angle) * 6.0], [0.6, 0.01, 0.06], { ...courtLine, yaw: -angle + Math.PI / 2 })
+    const threePoint = HOBBY_PLACES.hoop.threePointDistance
+    builder.box([rimX + Math.cos(angle) * threePoint, 0.012, rimZ - Math.sin(angle) * threePoint], [0.6, 0.01, 0.06], { ...courtLine, yaw: -angle + Math.PI / 2 })
   }
   crate(builder, HOBBY_PLACES.ballRack.position, HOBBY_PLACES.ballRack.size, { color: builder.palette.trim })
 

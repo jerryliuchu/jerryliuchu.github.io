@@ -77,9 +77,39 @@ export function distanceFromRim(point: Vec3Tuple): number {
   return Math.hypot(point[0] - rim[0], point[2] - rim[2])
 }
 
-/** Shot speed from how long the shot was charged (0…1). */
-export function shotSpeed(charge: number): number {
-  return 5.5 + Math.max(0, Math.min(1, charge)) * 6.5
+/** Release speeds of an uncharged and a fully charged set shot (feet on the floor), in m/s. */
+const SLOWEST_SHOT = 5
+const FASTEST_SHOT = 7.8
+/**
+ * A jump shot, as in real basketball: released together with the jump, the legs' push adds to the arms' and the shot
+ * gets this much more power; released later in the air, the push is spent and the shot has only the arms' power, this
+ * much less. So a full set shot falls short of the 3-point line, a late release from the top of a jump does too, and
+ * only a well-timed jump shot reaches it (basketball-jumpShot.test.ts measures all three).
+ */
+export const JUMP_SHOT_EXTRA = 0.18
+export const ARMS_ONLY_LOSS = 0.15
+
+/** How the jump changes a shot's power: 1 for a set shot, from 1 − ARMS_ONLY_LOSS (badly timed) to 1 + JUMP_SHOT_EXTRA. */
+export function jumpPowerFactor(jump: ShotJump): number {
+  if (jump === null) {
+    return 1
+  }
+  return 1 - ARMS_ONLY_LOSS + (ARMS_ONLY_LOSS + JUMP_SHOT_EXTRA) * clampUnit(jump.timing)
+}
+
+/**
+ * A shot's jump: null for a set shot from the floor, otherwise how well the release was timed with the jump, 0…1
+ * (see jumpShotTiming in basketballGame.ts).
+ */
+export type ShotJump = { timing: number } | null
+
+/** Shot speed from how long the shot was charged (0…1) and the jump it was taken in, if any. */
+export function shotSpeed(charge: number, jump: ShotJump = null): number {
+  return (SLOWEST_SHOT + clampUnit(charge) * (FASTEST_SHOT - SLOWEST_SHOT)) * jumpPowerFactor(jump)
+}
+
+function clampUnit(value: number): number {
+  return Math.max(0, Math.min(1, value))
 }
 
 /**
@@ -163,21 +193,21 @@ function fractionBeforeBoard(from: Vec3Tuple, to: Vec3Tuple): number {
  * Starts a shot along the aim (charge 0…1). A gentle aim assist pulls shots that would come down within half a meter
  * of the hoop toward its center, so near-misses feel fair.
  */
-export function launchBall(aim: ShotAim, charge: number): Ball {
+export function launchBall(aim: ShotAim, charge: number, jump: ShotJump = null): Ball {
   const from = launchPoint(aim.eye, aim.hand)
   const { direction } = aim
   // Shoot with an arc: tilt the aim upward a little.
   const lifted: Vec3Tuple = [direction[0], direction[1] + 0.35, direction[2]]
   const length = Math.hypot(...lifted)
-  const speed = shotSpeed(charge)
+  const speed = shotSpeed(charge, jump)
   const velocity: Vec3Tuple = [(lifted[0] / length) * speed, (lifted[1] / length) * speed, (lifted[2] / length) * speed]
   const descendTime = timeToDescendTo(from[1], velocity[1], rim[1])
   if (descendTime !== null) {
     const errorX = rim[0] - (from[0] + velocity[0] * descendTime)
     const errorZ = rim[2] - (from[2] + velocity[2] * descendTime)
-    if (Math.hypot(errorX, errorZ) < 0.5) {
-      velocity[0] += (errorX / descendTime) * 0.75
-      velocity[2] += (errorZ / descendTime) * 0.75
+    if (Math.hypot(errorX, errorZ) < AIM_ASSIST_RADIUS) {
+      velocity[0] += (errorX / descendTime) * AIM_ASSIST_STRENGTH
+      velocity[2] += (errorZ / descendTime) * AIM_ASSIST_STRENGTH
     }
   }
   const ball: Ball = {
@@ -195,6 +225,35 @@ export function launchBall(aim: ShotAim, charge: number): Ball {
   // (a jump under the hoop) counts as coming up through it.
   notePath(ball, aim.eye, from)
   return ball
+}
+
+/** A shot that would come down this close to the rim's center (m) is nudged this fraction of the way toward it. */
+const AIM_ASSIST_RADIUS = 0.5
+const AIM_ASSIST_STRENGTH = 0.75
+
+/** How finely a shot's path is traced for the shot guide, and how long the guide follows it at most. */
+const PATH_STEP_SECONDS = 1 / 120
+const PATH_MAX_SECONDS = 3
+
+/**
+ * Where a shot released now would fly, up to its first contact with anything (the floor, a wall, the board or the
+ * rim) or through the hoop: the exact path launchBall and stepBall would give it, for the dotted shot guide.
+ */
+export function predictShotPath(aim: ShotAim, charge: number, jump: ShotJump = null): Vec3Tuple[] {
+  const ball = launchBall(aim, charge, jump)
+  const path: Vec3Tuple[] = [[...ball.position]]
+  const events: BallEvent[] = []
+  for (let time = 0; time < PATH_MAX_SECONDS; time += PATH_STEP_SECONDS) {
+    const [vx, vy, vz] = ball.velocity
+    stepBall(ball, PATH_STEP_SECONDS, events)
+    path.push([...ball.position])
+    // In free flight only gravity acts, so any other change in velocity is a contact.
+    const deflected = Math.abs(ball.velocity[0] - vx) > 1e-9 || Math.abs(ball.velocity[2] - vz) > 1e-9 || ball.velocity[1] > vy
+    if (ball.touchedFloor || ball.droppedThrough || deflected) {
+      break
+    }
+  }
+  return path
 }
 
 /** When a ball thrown upward at `vy` from height `y0` comes back down through height `y` (the later root). */

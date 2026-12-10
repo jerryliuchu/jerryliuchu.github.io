@@ -68,9 +68,18 @@ export const EDUCATION_PLACES = {
 export const HOBBY_PLACES = {
   climbingWall: { left: -12.5, right: -4.5, face: -45.6, bottom: 0.2, top: 7.8 },
   crashMat: { minZ: -45.6, maxZ: -42.6, top: 0.3 },
-  hoop: { rim: [8, 3.05, -45.1] as Vec3Tuple, rimRadius: 0.24, board: [8, 3.38, -45.55] as Vec3Tuple, boardSize: [1.8, 1.05, 0.06] as Vec3Tuple },
+  hoop: {
+    rim: [8, 3.05, -45.1] as Vec3Tuple,
+    rimRadius: 0.24,
+    board: [8, 3.38, -45.55] as Vec3Tuple,
+    boardSize: [1.8, 1.05, 0.06] as Vec3Tuple,
+    /** The dashed 3-point line's distance from the rim's center, along the floor. */
+    threePointDistance: 6,
+  },
   freeThrowZ: -40.5,
   ballRack: { position: [12.2, 0, -41] as Vec3Tuple, size: [0.7, 0.9, 1.4] as Vec3Tuple },
+  /** On the wall beside the ball rack: takes away the balls left lying on the court. */
+  clearBallsButton: { position: [13.93, 1.25, -42.6] as Vec3Tuple, yaw: FACE_LEFT },
   ballHome: [12.2, 1.03, -41] as Vec3Tuple,
   dumbbellRack: { position: [13.3, 0, -31] as Vec3Tuple, size: [2, 0.85, 0.9] as Vec3Tuple, yaw: FACE_LEFT },
   dumbbellHome: [13.1, 0.98, -31] as Vec3Tuple,

@@ -49,6 +49,8 @@ export interface Settings {
   quality: Quality
   /** Multiplies mouse and touch look speed. */
   lookSensitivity: number
+  /** Basketball: the dotted arc showing where a charging shot would go. Off is the harder mode. */
+  shotGuide: boolean
 }
 
 export interface Toast {
@@ -143,7 +145,7 @@ export const NOTEBOOK_KEY_PREFIX = 'notebook:'
 export const LOOK_SENSITIVITY_MIN = 0.4
 export const LOOK_SENSITIVITY_MAX = 2.5
 
-const DEFAULT_SETTINGS: Settings = { sound: true, quality: 'auto', lookSensitivity: 1 }
+const DEFAULT_SETTINGS: Settings = { sound: true, quality: 'auto', lookSensitivity: 1, shotGuide: true }
 const QUALITIES: readonly Quality[] = ['auto', 'low', 'high']
 
 function isQuality(value: unknown): value is Quality {
@@ -152,7 +154,7 @@ function isQuality(value: unknown): value is Quality {
 
 /** Settings from a stored or requested value, field by field: a bad field gets its default and the others stay. */
 function settingsFrom(value: Record<string, unknown>): Settings {
-  const { sound, quality, lookSensitivity } = value
+  const { sound, quality, lookSensitivity, shotGuide } = value
   const settings: Settings = {
     sound: typeof sound === 'boolean' ? sound : DEFAULT_SETTINGS.sound,
     quality: isQuality(quality) ? quality : DEFAULT_SETTINGS.quality,
@@ -160,8 +162,10 @@ function settingsFrom(value: Record<string, unknown>): Settings {
       typeof lookSensitivity === 'number' && Number.isFinite(lookSensitivity)
         ? Math.min(LOOK_SENSITIVITY_MAX, Math.max(LOOK_SENSITIVITY_MIN, lookSensitivity))
         : DEFAULT_SETTINGS.lookSensitivity,
+    shotGuide: typeof shotGuide === 'boolean' ? shotGuide : DEFAULT_SETTINGS.shotGuide,
   }
-  const fixed = (['sound', 'quality', 'lookSensitivity'] as const).filter((field) => value[field] !== settings[field])
+  // A field that isn't there yet (saved before the setting existed) simply takes its default.
+  const fixed = (['sound', 'quality', 'lookSensitivity', 'shotGuide'] as const).filter((field) => value[field] !== undefined && value[field] !== settings[field])
   if (fixed.length > 0) {
     console.warn('lab.settings.fieldsFixed', { fields: fixed.join(','), lookSensitivity: typeof lookSensitivity === 'number' ? lookSensitivity : typeof lookSensitivity })
   }

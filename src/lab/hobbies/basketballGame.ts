@@ -1,5 +1,6 @@
 import type { Vec3Tuple } from '../layout'
-import { distanceFromRim, launchBall, stepBall, type Ball, type BallEvent, type ShotAim } from './basketball'
+import { HOBBY_PLACES } from '../placements'
+import { BALL_RADIUS, distanceFromRim, launchBall, stepBall, type Ball, type BallEvent, type ShotAim, type ShotJump } from './basketball'
 
 /**
  * The basketball game around the ball's physics (basketball.ts): charging and releasing shots, judging each released
@@ -11,7 +12,7 @@ import { distanceFromRim, launchBall, stepBall, type Ball, type BallEvent, type 
 export const SHOT_COOLDOWN_SECONDS = 1
 /** Seconds of holding "use" to go from no power to full power. */
 export const FULL_CHARGE_SECONDS = 1.6
-/** A ball still in play at this age is a miss, and is taken away. */
+/** A ball still in play at this age is a miss; like every judged ball, it stays on the court as a loose ball. */
 export const BALL_LIFETIME_SECONDS = 4
 /** A ball resting on the rim or the board this long (lodged between them, or on top of the board) is a miss. */
 export const REST_SECONDS = 0.3
@@ -21,6 +22,36 @@ export const REST_SECONDS = 0.3
  * streak there would take no skill (basketball-scan.test.ts maps where).
  */
 export const MIN_SHOT_DISTANCE = 3
+/** A basket shot from this far out or more (the dashed line on the court) is worth three points instead of two. */
+export const THREE_POINT_DISTANCE = HOBBY_PLACES.hoop.threePointDistance
+/**
+ * A jump shot: a release this soon after the feet leave the floor gets the jump's whole boost (JUMP_SHOT_EXTRA in
+ * basketball.ts), and the boost fades by JUMP_SHOT_WINDOW_SECONDS. Later in the jump the legs' push is spent, as in
+ * real basketball, so the shot only has the arms' power (ARMS_ONLY_LOSS).
+ */
+export const JUMP_SHOT_PERFECT_SECONDS = 0.08
+export const JUMP_SHOT_WINDOW_SECONDS = 0.14
+/** Balls left lying on the court; past this many, the oldest is taken away. */
+export const MAX_LOOSE_BALLS = 24
+/** A loose ball on the floor slower than this has stopped rolling, and stays put. */
+const SETTLED_SPEED = 0.05
+
+/**
+ * The jump a release `seconds` after take-off is part of: null for a set shot (no jump), otherwise a timing of 1
+ * within JUMP_SHOT_PERFECT_SECONDS, fading to 0 at JUMP_SHOT_WINDOW_SECONDS and after.
+ */
+export function jumpShotTiming(seconds: number | null): ShotJump {
+  if (seconds === null) {
+    return null
+  }
+  if (seconds <= JUMP_SHOT_PERFECT_SECONDS) {
+    return { timing: 1 }
+  }
+  if (seconds >= JUMP_SHOT_WINDOW_SECONDS) {
+    return { timing: 0 }
+  }
+  return { timing: (JUMP_SHOT_WINDOW_SECONDS - seconds) / (JUMP_SHOT_WINDOW_SECONDS - JUMP_SHOT_PERFECT_SECONDS) }
+}
 
 /**
  * Why a shot is a miss: it reached the floor, came to rest on the rim or the board, stayed up too long, or was still
@@ -33,8 +64,9 @@ export type MissReason = 'floor' | 'rest' | 'expired' | 'replaced' | 'fromBelow'
 export type StreakEndReason = 'putDown' | 'leftWing' | 'progressReset' | 'tampered'
 
 export type BasketballEvent =
-  | { kind: 'released'; charge: number }
-  | { kind: 'made'; streak: number }
+  /** `jump`: the jump the shot was taken in, null for a set shot (see jumpShotTiming). */
+  | { kind: 'released'; charge: number; jump: ShotJump }
+  | { kind: 'made'; streak: number; points: 2 | 3 }
   | { kind: 'missed'; reason: MissReason; streakLost: number }
   /** `shotInPlay`: a shot was still in play, and it counts as a miss. */
   | { kind: 'streakEnded'; reason: StreakEndReason; streakLost: number; shotInPlay: boolean }
@@ -56,17 +88,26 @@ export interface BasketballFrame {
   tampered: boolean
   /** The shot the visitor would take right now, or null if there is no shooter; asked for only on a release. */
   aim(): ShotAim | null
+  /** Seconds since the shooter's feet left the floor in a jump (0 if they leave it this frame), or null. */
+  secondsSinceJump(): number | null
 }
 
 interface Shot {
   ball: Ball
-  /** How far from the rim the shooter stood (see MIN_SHOT_DISTANCE). */
+  /** How far from the rim the shooter stood (see MIN_SHOT_DISTANCE and THREE_POINT_DISTANCE). */
   shooterDistance: number
   judged: boolean
 }
 
+/** A ball already judged, left to bounce and roll until it stops; it never counts for anything again. */
+interface LooseBall {
+  ball: Ball
+  settled: boolean
+}
+
 export class BasketballGame {
   private shot: Shot | null = null
+  private readonly looseBalls: LooseBall[] = []
   private cooldownLeft = 0
   private chargeLevel = 0
   private isCharging = false
@@ -94,9 +135,28 @@ export class BasketballGame {
     return this.cooldownLeft
   }
 
-  /** Where the ball in the air is, for drawing it; null when there is none. */
+  /** Where the shot still being judged is, for drawing it; null when there is none. */
   get ballPosition(): Readonly<Vec3Tuple> | null {
     return this.shot?.ball.position ?? null
+  }
+
+  /** Every ball on the court, for drawing them: the shot in play (if any) and the loose balls, oldest first. */
+  get ballPositions(): readonly Readonly<Vec3Tuple>[] {
+    const positions = this.looseBalls.map((loose) => loose.ball.position)
+    return this.shot === null ? positions : [...positions, this.shot.ball.position]
+  }
+
+  /** Balls left lying around the court (not counting a shot still in play). */
+  get looseBallCount(): number {
+    return this.looseBalls.length
+  }
+
+  /** Takes away every loose ball; a shot still in the air keeps flying and is judged as usual. */
+  clearBalls(): number {
+    const cleared = this.looseBalls.length
+    this.looseBalls.length = 0
+    console.info('lab.basketball.ballsCleared', { cleared })
+    return cleared
   }
 
   /** Runs one frame and returns what happened, in order. */
@@ -108,6 +168,7 @@ export class BasketballGame {
       this.chargeOrRelease(frame, events)
     }
     this.flyBall(frame.delta, events)
+    this.rollLooseBalls(frame.delta, events)
     return events
   }
 
@@ -150,11 +211,11 @@ export class BasketballGame {
       this.isCharging = true
       this.chargeLevel = Math.min(1, this.chargeLevel + frame.delta / FULL_CHARGE_SECONDS)
     } else if (this.isCharging) {
-      this.release(frame.aim(), events)
+      this.release(frame.aim(), jumpShotTiming(frame.secondsSinceJump()), events)
     }
   }
 
-  private release(aim: ShotAim | null, events: BasketballEvent[]): void {
+  private release(aim: ShotAim | null, jump: ShotJump, events: BasketballEvent[]): void {
     const charge = this.chargeLevel
     this.chargeLevel = 0
     this.isCharging = false
@@ -164,13 +225,55 @@ export class BasketballGame {
     }
     if (this.shot !== null) {
       this.judgeMiss(this.shot, 'replaced', events)
+      this.leaveLoose(this.shot)
     }
-    const ball = launchBall(aim, charge)
+    const ball = launchBall(aim, charge, jump)
     const shooterDistance = distanceFromRim(aim.eye)
     this.shot = { ball, shooterDistance, judged: false }
     this.cooldownLeft = SHOT_COOLDOWN_SECONDS
-    console.info('lab.basketball.released', { charge: round(charge), from: ball.position.map(round), shooterDistance: round(shooterDistance) })
-    events.push({ kind: 'released', charge })
+    console.info('lab.basketball.released', {
+      charge: round(charge),
+      jumpTiming: jump === null ? 'set shot' : round(jump.timing),
+      from: ball.position.map(round),
+      shooterDistance: round(shooterDistance),
+    })
+    events.push({ kind: 'released', charge, jump })
+  }
+
+  /** A judged ball stays on the court as a loose ball; the oldest goes once there are too many. */
+  private leaveLoose(shot: Shot): void {
+    if (this.shot === shot) {
+      this.shot = null
+    }
+    this.looseBalls.push({ ball: shot.ball, settled: false })
+    if (this.looseBalls.length > MAX_LOOSE_BALLS) {
+      this.looseBalls.shift()
+    }
+  }
+
+  private rollLooseBalls(delta: number, events: BasketballEvent[]): void {
+    const ballEvents: BallEvent[] = []
+    for (const loose of this.looseBalls) {
+      if (loose.settled) {
+        continue
+      }
+      ballEvents.length = 0
+      stepBall(loose.ball, delta, ballEvents)
+      for (const ballEvent of ballEvents) {
+        if (ballEvent === 'rim' || ballEvent === 'bounce') {
+          events.push({ kind: 'hit', surface: ballEvent === 'rim' ? 'rim' : 'floor' })
+        }
+      }
+      const { position, velocity, restingSeconds } = loose.ball
+      const onFloor = position[1] <= BALL_RADIUS + 1e-6
+      if ((onFloor && Math.hypot(...velocity) < SETTLED_SPEED) || restingSeconds >= REST_SECONDS) {
+        // Stopped on the floor, or lodged on the rim or the board: it stays exactly there.
+        velocity[0] = 0
+        velocity[1] = 0
+        velocity[2] = 0
+        loose.settled = true
+      }
+    }
   }
 
   private flyBall(delta: number, events: BasketballEvent[]): void {
@@ -195,10 +298,11 @@ export class BasketballGame {
     }
     if (ball.restingSeconds >= REST_SECONDS) {
       this.judgeMiss(shot, 'rest', events)
-      this.shot = null
     } else if (ball.age > BALL_LIFETIME_SECONDS) {
       this.judgeMiss(shot, 'expired', events)
-      this.shot = null
+    }
+    if (shot.judged) {
+      this.leaveLoose(shot)
     }
   }
 
@@ -214,8 +318,9 @@ export class BasketballGame {
     } else if (!shot.judged) {
       shot.judged = true
       this.streakCount += 1
-      console.info('lab.basketball.made', { streak: this.streakCount, age: round(ball.age) })
-      events.push({ kind: 'made', streak: this.streakCount })
+      const points = shot.shooterDistance >= THREE_POINT_DISTANCE ? 3 : 2
+      console.info('lab.basketball.made', { streak: this.streakCount, points, shooterDistance: round(shot.shooterDistance), age: round(ball.age) })
+      events.push({ kind: 'made', streak: this.streakCount, points })
     }
   }
 

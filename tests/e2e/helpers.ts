@@ -21,6 +21,9 @@ export interface LabState {
   activity: string | null
   /** Whether the anti-cheat referee has marked this visit (records are off until a reload). */
   tampered: boolean
+  holdingBall: boolean
+  looseBalls: number
+  shotGuide: boolean
 }
 
 declare global {

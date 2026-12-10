@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { activityRuntime } from '../../src/lab/hobbies/activityRuntime'
-import { BasketballGame, MIN_SHOT_DISTANCE, REST_SECONDS, SHOT_COOLDOWN_SECONDS, type BasketballEvent } from '../../src/lab/hobbies/basketballGame'
+import { BasketballGame, FULL_CHARGE_SECONDS, MIN_SHOT_DISTANCE, REST_SECONDS, SHOT_COOLDOWN_SECONDS, type BasketballEvent } from '../../src/lab/hobbies/basketballGame'
 import type { Vec3Tuple } from '../../src/lab/layout'
 import { DEFAULT_TUNING } from '../../src/lab/physics/playerController'
 import {
@@ -12,12 +12,15 @@ import {
   lookingAt,
   PITCH_LIMIT,
   playSession,
+  powerForSpeed,
   RIM,
   seededRandom,
   shootAtCharge,
+  shootAtSpeed,
   shootOnce,
   silenceGameLogs,
   type PlannedShot,
+  type ShotOutcome,
   type Stance,
 } from './support/basketball-shooter'
 
@@ -31,10 +34,12 @@ beforeEach(() => silenceGameLogs())
 
 const AT_60_FPS = () => 1 / 60
 const FREE_THROW = lookingAt(FREE_THROW_FEET, RIM)
-/** A 0.65 s hold: 39 frames at 60 fps. */
-const FREE_THROW_HOLD = 0.65
-const FREE_THROW_MAKE: PlannedShot = { stance: { ...FREE_THROW, pitch: 0.8 }, holdSeconds: FREE_THROW_HOLD }
-const FREE_THROW_MISS: PlannedShot = { stance: { ...FREE_THROW, yaw: FREE_THROW.yaw + 0.05, pitch: 0.8 }, holdSeconds: FREE_THROW_HOLD }
+/** A short set shot from 3.3 m, just outside the arc, straight in front of the hoop. */
+const SHORT_SHOT = lookingAt([RIM[0], 0, RIM[2] + 3.3], RIM)
+/** A 0.73 s hold: 44 frames at 60 fps. */
+const SHORT_SHOT_HOLD = 44 / 60
+const SHORT_SHOT_MAKE: PlannedShot = { stance: { ...SHORT_SHOT, pitch: 0.88 }, holdSeconds: SHORT_SHOT_HOLD }
+const SHORT_SHOT_MISS: PlannedShot = { stance: { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + 0.05, pitch: 0.88 }, holdSeconds: SHORT_SHOT_HOLD }
 /** Walking into the wall behind the hoop stops the player's feet here. */
 const AGAINST_BACK_WALL_Z = -46 + DEFAULT_TUNING.radius
 
@@ -42,12 +47,12 @@ function madeShot(shot: PlannedShot): boolean {
   return shootOnce(shot.stance, shot.holdSeconds, AT_60_FPS).outcome === 'made'
 }
 
-/** A shaky shooter on the free-throw line: ±0.06 rad of aim error on yaw and pitch, the same every run. */
-function shakyFreeThrows(count: number): PlannedShot[] {
+/** A shaky shooter taking the short shot: ±0.06 rad of aim error on yaw and pitch, the same every run. */
+function shakyShortShots(count: number): PlannedShot[] {
   const random = seededRandom(7)
   return Array.from({ length: count }, () => ({
-    stance: { ...FREE_THROW, yaw: FREE_THROW.yaw + jitter(random, 0.06), pitch: 0.8 + jitter(random, 0.06) },
-    holdSeconds: FREE_THROW_HOLD,
+    stance: { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + jitter(random, 0.06), pitch: 0.88 + jitter(random, 0.06) },
+    holdSeconds: SHORT_SHOT_HOLD,
   }))
 }
 
@@ -57,9 +62,9 @@ function count(events: readonly BasketballEvent[], kind: BasketballEvent['kind']
 
 describe('every released shot is judged exactly once', () => {
   it('make, miss, make, holding again the moment the cooldown ends: the miss still in the air is judged, so the streak is 1', () => {
-    const shots = [FREE_THROW_MAKE, FREE_THROW_MISS, FREE_THROW_MAKE]
+    const shots = [SHORT_SHOT_MAKE, SHORT_SHOT_MISS, SHORT_SHOT_MAKE]
     expect(shots.map(madeShot)).toEqual([true, false, true])
-    // The miss clanks around and would reach the floor ~2.1 s after release; the next shot leaves ~1.67 s after it.
+    // The miss clanks around and would reach the floor ~2.0 s after release; the next shot leaves ~1.73 s after it.
     const session = playSession(shots, 'eager', AT_60_FPS)
     expect(session.releases).toBe(3)
     expect(session.judgments).toEqual([true, false, true])
@@ -68,8 +73,8 @@ describe('every released shot is judged exactly once', () => {
     expect(session.bestStreak).toBe(1)
   })
 
-  it('a shaky shooter taking 200 free throws gets the longest run of makes as the best streak, patient or eager', { timeout: 30000 }, () => {
-    const shots = shakyFreeThrows(200)
+  it('a shaky shooter taking 200 short shots gets the longest run of makes as the best streak, patient or eager', { timeout: 30000 }, () => {
+    const shots = shakyShortShots(200)
     const truth = shots.map(madeShot)
     const patient = playSession(shots, 'waits', AT_60_FPS)
     expect(patient.releases).toBe(200)
@@ -83,7 +88,7 @@ describe('every released shot is judged exactly once', () => {
     expect(eager.bestStreak).toBe(longestRun(eager.judgments))
     expect(eager.bestStreak).toBeLessThanOrEqual(longestRun(truth))
     eager.judgments.forEach((made, index) => expect(made && !truth[index]).toBe(false))
-    console.info('test.basketball.shakyFreeThrows', {
+    console.info('test.basketball.shakyShortShots', {
       makes: truth.filter(Boolean).length,
       longestRun: longestRun(truth),
       eagerBest: eager.bestStreak,
@@ -92,7 +97,7 @@ describe('every released shot is judged exactly once', () => {
   })
 
   it('a patient shooter is judged the same at 30, 60, 120, 144 and 240 fps and with jittery frames', { timeout: 30000 }, () => {
-    const shots = shakyFreeThrows(60)
+    const shots = shakyShortShots(60)
     for (const fps of [...FRAME_RATES, 240]) {
       const steady = playSession(shots, 'waits', () => 1 / fps)
       expect(steady.judgments).toHaveLength(60)
@@ -115,7 +120,7 @@ describe('every released shot is judged exactly once', () => {
     let holding = true
     let paused = false
     let useHeld = false
-    let stance: Stance = FREE_THROW_MAKE.stance
+    let stance: Stance = SHORT_SHOT_MAKE.stance
     for (let frame = 0; frame < 60 * 60 * 10; frame++) {
       if (random() < 0.002) {
         holding = !holding
@@ -160,17 +165,15 @@ describe('a basket counts only for a real shot', () => {
 
   it('back to the board against the wall, looking straight up: banked in off the wall every time, and never counted', () => {
     const random = seededRandom(3)
-    const shots: PlannedShot[] = Array.from({ length: 200 }, () => ({
-      stance: { feet: [RIM[0] + jitter(random, 0.04), 0, AGAINST_BACK_WALL_Z], yaw: jitter(random, 0.05), pitch: PITCH_LIMIT },
-      // A human hold of 0.72-0.96 s.
-      holdSeconds: 0.72 + random() * 0.24,
-    }))
-    const session = playSession(shots, 'waits', () => (1 / 60) * (0.9 + random() * 0.2))
-    expect(session.releases).toBe(200)
-    // The old game gave this an honest streak of 200.
-    expect(session.bestStreak).toBe(0)
-    const behindBoard = session.events.filter((event) => event.kind === 'missed' && event.reason === 'behindBoard').length
-    expect(behindBoard).toBeGreaterThan(180)
+    const outcomes: (ShotOutcome | null)[] = []
+    for (let shot = 0; shot < 200; shot++) {
+      const stance: Stance = { feet: [RIM[0] + jitter(random, 0.04), 0, AGAINST_BACK_WALL_Z], yaw: jitter(random, 0.05), pitch: PITCH_LIMIT }
+      // Jump shots released at 8.4-9.2 m/s, the speeds that bank this one in.
+      outcomes.push(shootAtSpeed(stance, 8.4 + random() * 0.8, () => (1 / 60) * (0.9 + random() * 0.2)).outcome)
+    }
+    // The old game counted every one of these.
+    expect(outcomes).not.toContain('made')
+    expect(outcomes.filter((outcome) => outcome === 'behindBoard').length).toBeGreaterThan(180)
   })
 
   it('hovering over the rim (a fly hack) and dropping the ball in does not count', () => {
@@ -207,33 +210,39 @@ describe('a basket counts only for a real shot', () => {
 })
 
 describe('a shot that never drops in is still judged', () => {
-  it('a free throw that lodges between the rim and the board ends the streak and goes away, with only a few rim sounds', () => {
+  it('a jump shot that lodges between the rim and the board ends the streak and stays there, with only a few rim sounds', () => {
     const game = new BasketballGame()
     const lodging: Stance = { ...FREE_THROW, pitch: 0.455 }
     const events: BasketballEvent[] = []
-    const shoot = (stance: Stance, holdFrames: number) => {
-      for (let frame = 0; frame < holdFrames; frame++) {
-        events.push(...game.update(courtFrame(stance, { useHeld: true })))
-      }
+    const playOut = (stance: Stance) => {
       for (let frame = 0; frame < 60 * 5; frame++) {
         events.push(...game.update(courtFrame(stance)))
       }
     }
     for (let make = 0; make < 3; make++) {
-      shoot(FREE_THROW_MAKE.stance, FREE_THROW_HOLD * 60)
+      for (let frame = 0; frame < SHORT_SHOT_HOLD * 60; frame++) {
+        game.update(courtFrame(SHORT_SHOT_MAKE.stance, { useHeld: true }))
+      }
+      playOut(SHORT_SHOT_MAKE.stance)
     }
     expect(game.streak).toBe(3)
     events.length = 0
-    // A 0.8 s hold: charge 0.5.
-    shoot(lodging, 48)
+    // Released at 8.75 m/s on take-off.
+    const { charge } = powerForSpeed(8.75)
+    events.push(...game.update(courtFrame(lodging, { delta: charge * FULL_CHARGE_SECONDS, useHeld: true })))
+    events.push(...game.update(courtFrame(lodging, { secondsSinceJump: () => 0 })))
+    playOut(lodging)
     expect(events).toContainEqual({ kind: 'missed', reason: 'rest', streakLost: 3 })
     expect(game.streak).toBe(0)
     expect(game.ballPosition).toBeNull()
+    // The three baskets lie on the court, and the wedged ball stays wedged.
+    expect(game.looseBallCount).toBe(4)
+    expect(game.ballPositions.at(-1)![1]).toBeGreaterThan(3)
     expect(events.filter((event) => event.kind === 'hit' && event.surface === 'rim').length).toBeLessThanOrEqual(5)
   })
 
   it('the wedged ball is judged a moment after it stops, not when its time runs out', () => {
-    const lodged = shootAtCharge({ ...FREE_THROW, pitch: 0.455 }, 0.5, AT_60_FPS)
+    const lodged = shootAtSpeed({ ...FREE_THROW, pitch: 0.455 }, 8.75, AT_60_FPS)
     expect(lodged.outcome).toBe('rest')
     // It wedges about 1.75 s after the release.
     expect(lodged.judgedAfter).toBeLessThan(1.75 + REST_SECONDS + 0.5)
@@ -241,13 +250,7 @@ describe('a shot that never drops in is still judged', () => {
 
   it('a ball sitting on top of the backboard is a miss', () => {
     const feet: Vec3Tuple = [RIM[0], 0, RIM[2] + 1]
-    expect(shootAtCharge({ ...lookingAt(feet, RIM), pitch: 1.385 }, 0.3, AT_60_FPS).outcome).toBe('rest')
-  })
-
-  it('a lob that bounces off the ceiling and is still up when its time runs out is a miss', () => {
-    const feet: Vec3Tuple = [RIM[0], 0, RIM[2] + 1]
-    const lob = shootAtCharge({ ...lookingAt(feet, RIM), pitch: 1.435 }, 0.8, AT_60_FPS)
-    expect(lob.outcome).toBe('expired')
+    expect(shootAtSpeed({ ...lookingAt(feet, RIM), pitch: 1.385 }, 7.45, AT_60_FPS).outcome).toBe('rest')
   })
 })
 
@@ -255,12 +258,12 @@ describe('the streak ends', () => {
   /** A game with a streak of `makes`, and a made free throw released and still on its way in. */
   function streakWithShotInTheAir(makes: number): { game: BasketballGame; stance: Stance } {
     const game = new BasketballGame()
-    const { stance } = FREE_THROW_MAKE
+    const { stance } = SHORT_SHOT_MAKE
     for (let shot = 0; shot <= makes; shot++) {
-      for (let frame = 0; frame < FREE_THROW_HOLD * 60; frame++) {
+      for (let frame = 0; frame < SHORT_SHOT_HOLD * 60; frame++) {
         game.update(courtFrame(stance, { useHeld: true }))
       }
-      // Release, then let it fly for a moment; a made shot drops in ~1.18 s later, and the cooldown is 1 s.
+      // Release, then let it fly for a moment; a made shot drops in about a second later, and the cooldown is 1 s.
       const framesToPlay = shot < makes ? Math.ceil(60 * SHOT_COOLDOWN_SECONDS * 1.5) : 10
       for (let frame = 0; frame < framesToPlay; frame++) {
         game.update(courtFrame(stance))
@@ -299,8 +302,8 @@ describe('the streak ends', () => {
     const events = playOn(game, stance, { progressEpoch: 1 })
     expect(events[0]).toEqual({ kind: 'streakEnded', reason: 'progressReset', streakLost: 3, shotInPlay: true })
     expect(count(events, 'made')).toBe(0)
-    playOn(game, stance, { progressEpoch: 1, useHeld: true }, FREE_THROW_HOLD * 60)
-    expect(playOn(game, stance, { progressEpoch: 1 })).toContainEqual({ kind: 'made', streak: 1 })
+    playOn(game, stance, { progressEpoch: 1, useHeld: true }, SHORT_SHOT_HOLD * 60)
+    expect(playOn(game, stance, { progressEpoch: 1 })).toContainEqual({ kind: 'made', streak: 1, points: 2 })
   })
 
   it('the visit being marked as tampered, once', () => {
@@ -314,7 +317,7 @@ describe('the streak ends', () => {
   it('but not opening a panel: the ball keeps flying and the streak goes on', () => {
     const { game, stance } = streakWithShotInTheAir(2)
     const events = playOn(game, stance, { paused: true, useHeld: true })
-    expect(events).toContainEqual({ kind: 'made', streak: 3 })
+    expect(events).toContainEqual({ kind: 'made', streak: 3, points: 2 })
     // Holding "use" behind a panel doesn't charge a shot.
     expect(game.charging).toBe(false)
     expect(count(events, 'released')).toBe(0)

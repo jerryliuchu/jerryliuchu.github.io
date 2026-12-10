@@ -311,26 +311,26 @@ describe('settings', () => {
       [1.3, 1.3],
     ]) {
       const { tab } = await openLab({ [SETTINGS]: JSON.stringify({ sound: false, quality: 'low', lookSensitivity: stored }) })
-      expect(tab.store.getState().settings).toEqual({ sound: false, quality: 'low', lookSensitivity: expected })
+      expect(tab.store.getState().settings).toEqual({ sound: false, quality: 'low', lookSensitivity: expected, shotGuide: true })
     }
   })
 
   it('replaces only the bad fields with their defaults', async () => {
     const { tab } = await openLab({ [SETTINGS]: '{"sound":"yes","quality":"ultra","lookSensitivity":1.3}' })
-    expect(tab.store.getState().settings).toEqual({ sound: true, quality: 'auto', lookSensitivity: 1.3 })
-    const { tab: other } = await openLab({ [SETTINGS]: '{"sound":false,"quality":"high","lookSensitivity":null}' })
-    expect(other.store.getState().settings).toEqual({ sound: false, quality: 'high', lookSensitivity: 1 })
+    expect(tab.store.getState().settings).toEqual({ sound: true, quality: 'auto', lookSensitivity: 1.3, shotGuide: true })
+    const { tab: other } = await openLab({ [SETTINGS]: '{"sound":false,"quality":"high","lookSensitivity":null,"shotGuide":"off"}' })
+    expect(other.store.getState().settings).toEqual({ sound: false, quality: 'high', lookSensitivity: 1, shotGuide: true })
   })
 
   it('copies unreadable settings aside and starts from the defaults', async () => {
     const { origin, tab } = await openLab({ [SETTINGS]: '"loud"' })
-    expect(tab.store.getState().settings).toEqual({ sound: true, quality: 'auto', lookSensitivity: 1 })
+    expect(tab.store.getState().settings).toEqual({ sound: true, quality: 'auto', lookSensitivity: 1, shotGuide: true })
     expect(origin.items.get(`${SETTINGS}:unreadable`)).toBe('"loud"')
   })
 
   it('checks changes the same way before saving them', async () => {
     const { origin, tab } = await openLab()
     tab.act(() => tab.store.getState().updateSettings({ lookSensitivity: 1e9, quality: 'high' }))
-    expect(origin.stored(SETTINGS)).toEqual({ sound: true, quality: 'high', lookSensitivity: 2.5 })
+    expect(origin.stored(SETTINGS)).toEqual({ sound: true, quality: 'high', lookSensitivity: 2.5, shotGuide: true })
   })
 })

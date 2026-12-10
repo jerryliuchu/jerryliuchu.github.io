@@ -4,6 +4,7 @@ import { input, releaseAll } from '../input/input'
 import { closeMap, openMap, requestLook } from '../input/pointerLock'
 import { runtime } from '../runtime'
 import { activateCurrentTarget } from '../systems/interaction'
+import { toggleShotGuide } from './shotGuide'
 
 function isTypingTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
@@ -42,6 +43,10 @@ export function DesktopControls() {
         } else {
           openMap()
         }
+        return
+      }
+      if (event.code === 'KeyG' && !event.repeat && state.holdingBall && state.overlay === null) {
+        toggleShotGuide()
         return
       }
       if (event.code === 'KeyM' && !event.repeat) {

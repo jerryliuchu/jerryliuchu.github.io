@@ -1,6 +1,7 @@
 import { useGameStore, type Overlay } from '../state/gameStore'
 import type { DataCoreId } from '../state/ids'
 import { isTampered, tamperReason } from '../state/integrity'
+import { basketballGame } from './hobbies/basketballGame'
 import { ATRIUM_VIEWPOINT, polar, SPAWN, wingEntranceViewpoint, type Viewpoint } from './layout'
 import { openMap, openPanel } from './input/pointerLock'
 import { placePlayer, runtime } from './runtime'
@@ -25,6 +26,8 @@ const VIEWS: Record<string, Viewpoint> = {
   education: lookingAt(inWing('education', [3, 0, -26]), inWing('education', [-1, 2.5, -37])),
   hobbies: lookingAt(inWing('hobbies', [4, 0, -26.5]), inWing('hobbies', [-4, 2.5, -44])),
   basketball: lookingAt(inWing('hobbies', [8, 0, -39.5]), inWing('hobbies', [8, 3.05, -45.1])),
+  'ball-rack': lookingAt(inWing('hobbies', [10.6, 0, -41]), inWing('hobbies', [12.2, 0.9, -41])),
+  'clear-balls': lookingAt(inWing('hobbies', [12.4, 0, -42.6]), inWing('hobbies', [13.93, 1.25, -42.6])),
   climbing: lookingAt(inWing('hobbies', [-8.5, 0.3, -41.5]), inWing('hobbies', [-8.5, 3.5, -45.6])),
   notebook: lookingAt(inWing('hobbies', [-11.5, 0, -30]), inWing('hobbies', [-13.15, 0.8, -30])),
   about: lookingAt(inWing('about', [4, 0, -27]), inWing('about', [-2, 2, -39])),
@@ -49,6 +52,9 @@ export interface LabTestHooks {
     activity: string | null
     tampered: boolean
     tamperReason: string | null
+    holdingBall: boolean
+    looseBalls: number
+    shotGuide: boolean
   }
   teleport(viewpoint: Viewpoint): void
   tourStopCount(): number
@@ -89,6 +95,9 @@ export function installTestHooks(): void {
         activity: store.activity?.kind ?? null,
         tampered: isTampered(),
         tamperReason: tamperReason(),
+        holdingBall: store.holdingBall,
+        looseBalls: basketballGame.looseBallCount,
+        shotGuide: store.settings.shotGuide,
       }
     },
     teleport: (viewpoint) => placePlayer(viewpoint),

@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { useGameStore } from '../../state/gameStore'
 import { input } from '../input/input'
+import { clearCourt } from '../hobbies/HobbyExhibits'
+import { toggleShotGuide } from './shotGuide'
 import { activityRuntime } from '../hobbies/activityRuntime'
 import { handForMove, ROUTES } from '../hobbies/climbing'
 import { greenZone, markerPosition, passCanScore, SET_SECONDS } from '../hobbies/curl'
@@ -157,6 +159,7 @@ function CurlHud() {
 
 function BallHud() {
   const isTouch = useGameStore((state) => state.isTouch)
+  const guideOn = useGameStore((state) => state.settings.shotGuide)
   const bar = useRef<HTMLDivElement>(null)
   const streak = useRef<HTMLSpanElement>(null)
   useAnimationFrame(() => {
@@ -170,15 +173,23 @@ function BallHud() {
   return (
     <HudCard>
       <p className="flex items-center justify-between font-mono text-xs uppercase">
-        <span>Basketball</span>
+        <span>Basketball{guideOn ? '' : ' · hard mode'}</span>
         <span ref={streak} />
       </p>
       <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/15" aria-label="Shot power">
         <div ref={bar} className="h-full rounded-full bg-gradient-to-r from-[#39d98a] via-[#ffc94a] to-[#ff5a5a]" style={{ width: '0%' }} />
       </div>
       <p className="mt-1 font-mono text-[0.7rem] text-white/60">
-        {isTouch ? 'Hold Use to charge, let go to shoot' : 'Hold E or the mouse to charge, release to shoot · Q to put it down'}
+        {isTouch
+          ? 'Hold Use to charge, let go to shoot. For a 3, tap Jump as you let go.'
+          : `Hold E to charge, release to shoot · for a 3, press Space as you release · G: guide ${guideOn ? 'off' : 'on'} · Q: put down`}
       </p>
+      {isTouch ? (
+        <div className="mt-2 flex gap-2">
+          <ActivityButton label={guideOn ? 'Guide: on' : 'Guide: off'} onPress={toggleShotGuide} wide testId="shot-guide-toggle" />
+          <ActivityButton label="Clear balls" onPress={clearCourt} wide testId="clear-balls" />
+        </div>
+      ) : null}
     </HudCard>
   )
 }

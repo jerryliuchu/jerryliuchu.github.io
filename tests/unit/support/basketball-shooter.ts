@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { aimShot, type ShotAim } from '../../../src/lab/hobbies/basketball'
+import { aimShot, launchBall, shotSpeed, type Ball, type ShotAim, type ShotJump } from '../../../src/lab/hobbies/basketball'
 import { BasketballGame, FULL_CHARGE_SECONDS, type BasketballEvent, type BasketballFrame, type MissReason } from '../../../src/lab/hobbies/basketballGame'
 import type { Vec3Tuple } from '../../../src/lab/layout'
 import { DEFAULT_TUNING } from '../../../src/lab/physics/playerController'
@@ -47,6 +47,8 @@ export function courtFrame(stance: Stance, overrides: Partial<BasketballFrame> =
     progressEpoch: 0,
     tampered: false,
     aim: () => stanceAim(stance),
+    // A shooter standing on the floor, unless a test times a jump shot.
+    secondsSinceJump: () => null,
     ...overrides,
   }
 }
@@ -67,6 +69,41 @@ export interface JudgedShot {
 export function shootOnce(stance: Stance, holdSeconds: number, frameSeconds: () => number, maxSeconds = 6): JudgedShot {
   // However short, a press holds for at least one frame.
   return playShot(new BasketballGame(), stance, Math.max(holdSeconds, Number.MIN_VALUE), frameSeconds, maxSeconds)
+}
+
+/**
+ * The power that releases a shot at `speed` m/s: a set shot up to full charge, and a perfectly timed jump shot above
+ * that. Ball-physics scenarios (a wedged ball, a bank off the wall) name the release speed they need with it, so they
+ * stay put when the power curve is tuned.
+ */
+export function powerForSpeed(speed: number): { charge: number; jump: ShotJump } {
+  const slowest = shotSpeed(0)
+  const fastest = shotSpeed(1)
+  if (speed >= slowest && speed <= fastest) {
+    return { charge: (speed - slowest) / (fastest - slowest), jump: null }
+  }
+  const jumpShot = { timing: 1 }
+  const charge = (speed / (shotSpeed(1, jumpShot) / fastest) - slowest) / (fastest - slowest)
+  if (!(charge >= 0 && charge <= 1)) {
+    throw new Error(`no shot is released at ${speed} m/s`)
+  }
+  return { charge, jump: jumpShot }
+}
+
+/** A ball launched along `aim` at `speed` m/s (see powerForSpeed). */
+export function launchAtSpeed(aim: ShotAim, speed: number): Ball {
+  const { charge, jump } = powerForSpeed(speed)
+  return launchBall(aim, charge, jump)
+}
+
+/** One shot through the game released at `speed` m/s (a jump shot above a full set shot), then as shootOnce. */
+export function shootAtSpeed(stance: Stance, speed: number, frameSeconds: () => number, maxSeconds = 6): JudgedShot {
+  const { charge, jump } = powerForSpeed(speed)
+  const game = new BasketballGame()
+  const events = game.update(courtFrame(stance, { delta: charge * FULL_CHARGE_SECONDS, useHeld: true }))
+  // Let go on take-off for a jump shot.
+  events.push(...game.update(courtFrame(stance, { secondsSinceJump: () => (jump === null ? null : 0) })))
+  return playShot(game, stance, 0, frameSeconds, maxSeconds, events)
 }
 
 /** One shot at exactly `charge` (0…1): a single held frame as long as that charge takes, then as shootOnce. */

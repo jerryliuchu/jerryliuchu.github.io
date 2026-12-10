@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { Vector3, type Group, type Mesh } from 'three'
+import { MeshBasicMaterial, Object3D, Vector3, type Group, type InstancedMesh, type Mesh } from 'three'
 import { hobbyStation, HOBBIES } from '../../content'
 import { displayText } from '../../content/placeholder'
 import type { HobbyStationId } from '../../content/schema'
@@ -21,8 +21,8 @@ import { usePalette } from '../world/usePalette'
 import { formatRecord, STATION_RECORDS } from '../ui/records'
 import { glowMaterial, InteractableOnly, solidMaterial, WingSpace, wingBox } from '../exhibits/common'
 import { activityRuntime } from './activityRuntime'
-import { aimShotFromWorld, BACK_WALL_Z, BALL_RADIUS, type ShotAim } from './basketball'
-import { basketballGame, MIN_SHOT_DISTANCE, type BasketballEvent, type MissReason } from './basketballGame'
+import { aimShotFromWorld, BACK_WALL_Z, BALL_RADIUS, predictShotPath, type ShotAim } from './basketball'
+import { basketballGame, jumpShotTiming, MAX_LOOSE_BALLS, MIN_SHOT_DISTANCE, type BasketballEvent, type MissReason } from './basketballGame'
 import { holdPosition, moveProgress, ROUTE_ORDER, ROUTES, startClimb, stepClimb, type Hand } from './climbing'
 import { startCurl, stepCurl } from './curl'
 import { collectCore } from '../systems/Challenges'
@@ -407,13 +407,14 @@ function ShoesBench() {
 
 /** The part of the shooting arc (MIN_SHOT_DISTANCE around the rim) that is in front of the wall behind the hoop. */
 const SHOOTING_ARC_BEHIND_RIM = Math.asin(Math.min(1, (HOBBY_PLACES.hoop.rim[2] - BACK_WALL_Z) / MIN_SHOT_DISTANCE))
+const BALL_ORANGE = '#ff7a1a'
 
 function Hoop() {
   const palette = usePalette()
   const holding = useGameStore((state) => state.holdingBall)
   const { rim, rimRadius } = HOBBY_PLACES.hoop
   const [rackX, , rackZ] = HOBBY_PLACES.ballRack.position
-  const orange = solidMaterial('#ff7a1a')
+  const orange = solidMaterial(BALL_ORANGE)
   return (
     <>
       {/* Shots count from outside this arc. Flat on the floor, just above the court lines and the key. */}
@@ -447,24 +448,87 @@ function Hoop() {
           store.setHoldingBall(!holding)
           sound.play('bounce')
           if (!holding) {
-            store.toast('Hold E (or the Use button) to charge, release to shoot from outside the arc. Q puts the ball down.')
+            store.toast('Hold E to charge, release to shoot. From the dashed line, jump and release together for a 3!')
           }
         }}
+      />
+      <ClearBallsButton />
+    </>
+  )
+}
+
+/** A button on the wall by the rack that takes away the balls left lying on the court. */
+function ClearBallsButton() {
+  const palette = usePalette()
+  const { position, yaw } = HOBBY_PLACES.clearBallsButton
+  return (
+    <>
+      <group position={position} rotation-y={yaw}>
+        <mesh material={solidMaterial(palette.trim)}>
+          <boxGeometry args={[0.36, 0.36, 0.04]} />
+        </mesh>
+        <mesh position-z={0.04} rotation-x={Math.PI / 2} material={glowMaterial('#ff5a5a')}>
+          <cylinderGeometry args={[0.1, 0.1, 0.05, 20]} />
+        </mesh>
+        <CanvasPanel
+          pixels={[256, 64]}
+          size={[0.5, 0.125]}
+          position={[0, 0.3, 0.025]}
+          version="clear-balls"
+          draw={(context, width, height) => {
+            context.fillStyle = '#0b1520'
+            context.fillRect(0, 0, width, height)
+            context.font = `700 30px ${FONT.mono}`
+            context.fillStyle = '#ffffff'
+            context.textAlign = 'center'
+            context.textBaseline = 'middle'
+            context.fillText('CLEAR BALLS', width / 2, height / 2)
+          }}
+        />
+      </group>
+      <InteractableOnly
+        id="hobbies:clear-balls"
+        zone={ZONE}
+        box={wingBox('hobbies', position, [0.6, 0.8, 0.6], yaw)}
+        label="Clear the balls off the court"
+        onUse={clearCourt}
       />
     </>
   )
 }
 
+/** Takes away the loose balls (from the wall button or the touch HUD's button). */
+export function clearCourt(): void {
+  const cleared = basketballGame.clearBalls()
+  sound.play('click')
+  useGameStore.getState().toast(cleared === 0 ? 'The court is already clear.' : `Cleared ${cleared} ball${cleared === 1 ? '' : 's'}.`)
+}
+
+/** Every ball the game has on the court (the shot in play and the loose ones), drawn as instances of one mesh. */
+const MAX_BALLS_DRAWN = MAX_LOOSE_BALLS + 1
+/**
+ * The shot guide: this many dots at most, this far apart along the path, starting this far out from the hand so the
+ * nearest dots don't loom over the view.
+ */
+const GUIDE_DOTS = 48
+const GUIDE_DOT_SPACING = 0.3
+const GUIDE_START = 1.2
+
 /**
  * Feeds the basketball game (basketballGame.ts) each frame, and shows what it reports: sounds, toasts, the record,
- * the ball in the air and the ball in hand. The game's state stays in that module, never in this component's refs.
+ * the balls on the court, the ball in hand, and the dotted shot guide. The game's state stays in that module, never in
+ * this component's refs.
  */
 function BasketballSystem() {
   const camera = useThree((state) => state.camera)
   const handBall = useRef<Mesh>(null)
-  const flying = useRef<Mesh>(null)
+  const balls = useRef<InstancedMesh>(null)
+  const guide = useRef<InstancedMesh>(null)
   const offset = useMemo(() => new Vector3(), [])
-  const orange = useMemo(() => solidMaterial('#ff7a1a'), [])
+  const placement = useMemo(() => new Object3D(), [])
+  const orange = useMemo(() => solidMaterial(BALL_ORANGE), [])
+  const dotMaterial = useMemo(() => new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, toneMapped: false }), [])
+  useEffect(() => () => dotMaterial.dispose(), [dotMaterial])
 
   useFrame((_, rawDelta) => {
     const store = useGameStore.getState()
@@ -481,17 +545,24 @@ function BasketballSystem() {
       progressEpoch: store.progressEpoch,
       tampered: isTampered(),
       aim: currentShotAim,
+      secondsSinceJump: currentSecondsSinceJump,
     })
     for (const event of events) {
       showBasketballEvent(event)
     }
 
-    const ballPosition = basketballGame.ballPosition
-    if (flying.current !== null) {
-      flying.current.visible = ballPosition !== null
-      if (ballPosition !== null) {
-        flying.current.position.set(...toWorld(FRAME, [...ballPosition]))
-      }
+    if (balls.current !== null) {
+      const positions = basketballGame.ballPositions
+      balls.current.count = positions.length
+      positions.forEach((position, index) => {
+        placement.position.set(...toWorld(FRAME, [...position]))
+        placement.updateMatrix()
+        balls.current!.setMatrixAt(index, placement.matrix)
+      })
+      balls.current.instanceMatrix.needsUpdate = true
+    }
+    if (guide.current !== null) {
+      showShotGuide(guide.current, placement, holding && store.settings.shotGuide && basketballGame.charging)
     }
     if (handBall.current !== null) {
       handBall.current.visible = holding && basketballGame.cooldown < 0.6
@@ -508,11 +579,47 @@ function BasketballSystem() {
       <mesh ref={handBall} visible={false} material={orange}>
         <sphereGeometry args={[BALL_RADIUS, 16, 12]} />
       </mesh>
-      <mesh ref={flying} visible={false} material={orange}>
+      {/* Instances move around the whole court, so the mesh's own bounds (at the origin) can't be used to cull it. */}
+      <instancedMesh ref={balls} args={[undefined, undefined, MAX_BALLS_DRAWN]} material={orange} frustumCulled={false}>
         <sphereGeometry args={[BALL_RADIUS, 16, 12]} />
-      </mesh>
+      </instancedMesh>
+      <instancedMesh ref={guide} args={[undefined, undefined, GUIDE_DOTS]} material={dotMaterial} frustumCulled={false}>
+        <sphereGeometry args={[0.022, 8, 6]} />
+      </instancedMesh>
     </>
   )
+}
+
+/**
+ * Lays the guide's dots along the path the charging shot would take if released now, including any jump-shot boost
+ * the release would get, so the arc grows with the power and jumps out when a jump shot is timed right.
+ */
+function showShotGuide(dots: InstancedMesh, placement: Object3D, visible: boolean): void {
+  const aim = visible ? currentShotAim() : null
+  if (aim === null) {
+    dots.count = 0
+    return
+  }
+  const path = predictShotPath(aim, basketballGame.charge, jumpShotTiming(currentSecondsSinceJump()))
+  let count = 0
+  let travelled = 0
+  let sinceDot = GUIDE_DOT_SPACING
+  for (let index = 1; index < path.length && count < GUIDE_DOTS; index++) {
+    const from = path[index - 1]!
+    const to = path[index]!
+    const step = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
+    travelled += step
+    sinceDot += step
+    if (travelled >= GUIDE_START && sinceDot >= GUIDE_DOT_SPACING) {
+      sinceDot = 0
+      placement.position.set(...toWorld(FRAME, to))
+      placement.updateMatrix()
+      dots.setMatrixAt(count, placement.matrix)
+      count += 1
+    }
+  }
+  dots.count = count
+  dots.instanceMatrix.needsUpdate = true
 }
 
 /**
@@ -528,16 +635,36 @@ function currentShotAim(): ShotAim | null {
   return aimShotFromWorld([x, y + player.tuning.eyeHeight, z], runtime.look.yaw, runtime.look.pitch)
 }
 
+/**
+ * How long ago the player took off in a jump. A jump pressed this frame takes off later in the same frame (the game
+ * loop runs after this system), so a release pressed together with it counts as right at take-off.
+ */
+function currentSecondsSinceJump(): number | null {
+  const player = runtime.player
+  if (player === null) {
+    return null
+  }
+  if (input.jumpRequested && player.grounded) {
+    return 0
+  }
+  return player.secondsSinceJump
+}
+
 function showBasketballEvent(event: BasketballEvent): void {
   const store = useGameStore.getState()
   switch (event.kind) {
     case 'released':
       sound.play('swish', { volume: 0.3 })
+      if (event.jump !== null && event.jump.timing > 0.5) {
+        // A well-timed jump shot gets a little extra whoosh.
+        sound.play('swish', { volume: 0.5, pitch: 1.4 })
+      }
       return
     case 'made': {
       const result = store.recordResult('basketball', event.streak)
       sound.play('swish')
-      store.toast(`Swish! Streak: ${event.streak}${result.isNewBest && event.streak > 1 ? ' · new best!' : ''}`, 'success')
+      const shot = event.points === 3 ? 'Swish! 3-pointer!' : 'Swish!'
+      store.toast(`${shot} Streak: ${event.streak}${result.isNewBest && event.streak > 1 ? ' · new best!' : ''}`, 'success')
       return
     }
     case 'missed': {

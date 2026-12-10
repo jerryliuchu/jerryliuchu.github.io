@@ -76,6 +76,8 @@ export class PlayerController {
    */
   private climbedLedge: BoxCollider | null = null
   private stepCount = 0
+  /** The step on which the player last jumped, while they are still in the air from it. */
+  private jumpStep: number | null = null
   private teleportCount = 0
   private nonFiniteCount = 0
   private readonly stepListeners = new Set<StepListener>()
@@ -107,6 +109,14 @@ export class PlayerController {
    */
   get steps(): number {
     return this.stepCount
+  }
+
+  /**
+   * Simulated seconds since the feet left the floor in a jump, while still airborne from it; null otherwise. The
+   * basketball game times jump shots by it.
+   */
+  get secondsSinceJump(): number | null {
+    return this.jumpStep === null ? null : (this.stepCount - this.jumpStep) * this.tuning.fixedStep
   }
 
   /** How many times the player has been teleported; a run that sees this change was not run on foot. */
@@ -141,6 +151,7 @@ export class PlayerController {
     this.groundBox = null
     this.groundTag = null
     this.climbedLedge = null
+    this.jumpStep = null
     this.timeSinceGrounded = Number.POSITIVE_INFINITY
     this.timeSinceJumpRequest = Number.POSITIVE_INFINITY
   }
@@ -223,6 +234,7 @@ export class PlayerController {
       if (!wasGrounded && fallSpeedBeforeContact > 0) {
         this.onLand?.(fallSpeedBeforeContact)
       }
+      this.jumpStep = null
       this.timeSinceGrounded = 0
     } else {
       this.timeSinceGrounded += dt
@@ -284,6 +296,7 @@ export class PlayerController {
     this.climbedLedge = null
     this.timeSinceGrounded = Number.POSITIVE_INFINITY
     this.timeSinceJumpRequest = Number.POSITIVE_INFINITY
+    this.jumpStep = this.stepCount
     this.onJump?.()
     return true
   }
