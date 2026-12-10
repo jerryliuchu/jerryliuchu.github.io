@@ -14,9 +14,9 @@ import { courtFrame, lookingAt, RIM, silenceGameLogs, type Stance } from './supp
 beforeEach(() => silenceGameLogs())
 
 const SHORT_SHOT = lookingAt([RIM[0], 0, RIM[2] + 3.3], RIM)
-const SHORT_MAKE: Stance = { ...SHORT_SHOT, pitch: 0.88 }
-const SHORT_MISS: Stance = { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + 0.05, pitch: 0.88 }
-const SHORT_HOLD_FRAMES = 44
+const SHORT_MAKE: Stance = { ...SHORT_SHOT, pitch: 0.89 }
+const SHORT_MISS: Stance = { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + 0.05, pitch: 0.89 }
+const SHORT_HOLD_FRAMES = 54
 
 /** Holds for `holdFrames` at 60 fps, lets go (on take-off if `secondsSinceJump` is set), and plays `afterFrames`. */
 function shoot(game: BasketballGame, stance: Stance, holdFrames: number, { secondsSinceJump = null as number | null, afterFrames = 60 * 6 } = {}): BasketballEvent[] {

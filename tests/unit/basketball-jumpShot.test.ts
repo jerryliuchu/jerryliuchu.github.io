@@ -91,6 +91,31 @@ describe('the 3-point line', () => {
   }, 60_000)
 })
 
+describe('free throws', () => {
+  const freeThrow = (pitch: number, charge: number) => {
+    const feet: Vec3Tuple = [RIM[0], 0, HOBBY_PLACES.freeThrowZ]
+    const eye: Vec3Tuple = [feet[0], eyeHeight, feet[2]]
+    return goesIn(aimShot(eye, 0, pitch), charge, null)
+  }
+  const ARCS = [0.75, 0.8]
+
+  it('go in at about 80-85% of the charge at an ordinary arc, with a little room either side', () => {
+    for (const pitch of ARCS) {
+      for (const charge of [0.8, 0.82, 0.84]) {
+        expect(freeThrow(pitch, charge), `pitch ${pitch}, ${charge * 100}%`).toBe(true)
+      }
+    }
+  })
+
+  it('need timing: a full charge goes long, and a short hold falls short', () => {
+    for (const pitch of ARCS) {
+      for (const charge of [0.98, 1, 0.6, 0.7]) {
+        expect(freeThrow(pitch, charge), `pitch ${pitch}, ${charge * 100}%`).toBe(false)
+      }
+    }
+  })
+})
+
 describe('the shot guide', () => {
   it('traces exactly the path a shot released now flies, up to its first contact', () => {
     const aim = aimShot([RIM[0], eyeHeight, RIM[2] + 5], 0, 0.6)

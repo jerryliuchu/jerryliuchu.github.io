@@ -37,9 +37,8 @@ const POST = HOBBY_PLACES.plaques.basketball.position
 const RACK = HOBBY_PLACES.ballRack
 const HOLDS = Array.from({ length: 17 }, (_, index) => index * 0.1)
 const NEAR_CERTAIN = 0.9
-/** Honest free throws stay makeable: measured 43 of 200 for the shaky shooter, and 63 of the 7216 grid aims. */
-const MIN_FREE_THROW_MAKES = 30
-const MIN_GRID_MAKES = 40
+/** Free throws at the right charge over a grid of aims: measured 1204 of the 7216 (honest shooting). */
+const MIN_GRID_MAKES = 900
 
 interface Setup {
   name: string
@@ -144,33 +143,43 @@ describe('streak engines', () => {
 
 describe('honest shooting', () => {
   const FREE_THROW = lookingAt(FREE_THROW_FEET, RIM)
-  /** A set shot from the free-throw line: a 1.22 s hold (73 frames at 60 fps), at pitch 0.77. */
-  const FREE_THROW_HOLD = 73 / 60
-  const FREE_THROW_PITCH = 0.77
+  /** A free throw at an ordinary arc, held 1.33 s (80 frames at 60 fps): 83% of the charge. */
+  const FREE_THROW_FRAMES = 80
+  const FREE_THROW_PITCH = 0.78
 
-  it('a shaky shooter on the free-throw line makes a fair share, and their streak is the real one', () => {
+  /** Makes out of `count` shots by a shooter whose aim wobbles ±0.06 rad, holding for `frames` frames at 60 fps. */
+  function shakyFreeThrows(frames: number, count = 100): { makes: number; session: ReturnType<typeof playSession> } {
     const random = seededRandom(7)
-    const shots: PlannedShot[] = Array.from({ length: 200 }, () => ({
+    const shots: PlannedShot[] = Array.from({ length: count }, () => ({
       stance: { ...FREE_THROW, yaw: FREE_THROW.yaw + jitter(random, 0.06), pitch: FREE_THROW_PITCH + jitter(random, 0.06) },
-      holdSeconds: FREE_THROW_HOLD,
+      holdSeconds: frames / 60,
     }))
-    const patient = playSession(shots, 'waits', () => 1 / 60)
-    const eager = playSession(shots, 'eager', () => 1 / 60)
-    const makes = patient.judgments.filter(Boolean).length
-    console.info('test.basketball.honest.shakyFreeThrows', { makes, best: patient.bestStreak, eagerMakes: eager.judgments.filter(Boolean).length, eagerBest: eager.bestStreak })
-    expect(makes).toBeGreaterThan(MIN_FREE_THROW_MAKES)
-    expect(makes).toBeLessThan(200 * NEAR_CERTAIN)
-    expect(patient.bestStreak).toBe(longestRun(patient.judgments))
-    expect(eager.bestStreak).toBe(longestRun(eager.judgments))
+    const session = playSession(shots, 'waits', () => 1 / 60)
+    return { makes: session.judgments.filter(Boolean).length, session }
+  }
+
+  it('free throws are about timing the charge: right at about 83% they go in, however the aim wobbles', () => {
+    const { makes, session } = shakyFreeThrows(FREE_THROW_FRAMES, 200)
+    console.info('test.basketball.honest.shakyFreeThrows', { makes, best: session.bestStreak })
+    expect(makes).toBeGreaterThan(200 * NEAR_CERTAIN)
+    expect(session.bestStreak).toBe(longestRun(session.judgments))
   })
 
-  it('free throws over a grid of aims go in often enough that a careful aim is rewarded', () => {
+  it('a hold a few frames off misses far more, and a full charge almost always goes long', () => {
+    const rates = Object.fromEntries([76, 84, 96].map((frames) => [frames, shakyFreeThrows(frames).makes]))
+    console.info('test.basketball.honest.freeThrowTiming', rates)
+    expect(rates[76]).toBeLessThan(75)
+    expect(rates[84]).toBeLessThan(40)
+    expect(rates[96]).toBeLessThan(5)
+  })
+
+  it('at the right charge, a careful aim is rewarded: free throws over a grid of aims', () => {
     let made = 0
     let aims = 0
     for (let pitchStep = 0; pitchStep <= 175; pitchStep++) {
       for (let yawStep = -20; yawStep <= 20; yawStep++) {
         const stance: Stance = { ...FREE_THROW, yaw: FREE_THROW.yaw + yawStep * 0.005, pitch: -0.3 + pitchStep * 0.01 }
-        made += shootAtCharge(stance, FREE_THROW_HOLD / FULL_CHARGE_SECONDS, () => 1 / 60).outcome === 'made' ? 1 : 0
+        made += shootAtCharge(stance, FREE_THROW_FRAMES / 60 / FULL_CHARGE_SECONDS, () => 1 / 60).outcome === 'made' ? 1 : 0
         aims += 1
       }
     }

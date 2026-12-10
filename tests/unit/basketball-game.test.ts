@@ -36,10 +36,10 @@ const AT_60_FPS = () => 1 / 60
 const FREE_THROW = lookingAt(FREE_THROW_FEET, RIM)
 /** A short set shot from 3.3 m, just outside the arc, straight in front of the hoop. */
 const SHORT_SHOT = lookingAt([RIM[0], 0, RIM[2] + 3.3], RIM)
-/** A 0.73 s hold: 44 frames at 60 fps. */
-const SHORT_SHOT_HOLD = 44 / 60
-const SHORT_SHOT_MAKE: PlannedShot = { stance: { ...SHORT_SHOT, pitch: 0.88 }, holdSeconds: SHORT_SHOT_HOLD }
-const SHORT_SHOT_MISS: PlannedShot = { stance: { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + 0.05, pitch: 0.88 }, holdSeconds: SHORT_SHOT_HOLD }
+/** A 0.9 s hold: 54 frames at 60 fps. */
+const SHORT_SHOT_HOLD = 54 / 60
+const SHORT_SHOT_MAKE: PlannedShot = { stance: { ...SHORT_SHOT, pitch: 0.89 }, holdSeconds: SHORT_SHOT_HOLD }
+const SHORT_SHOT_MISS: PlannedShot = { stance: { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + 0.05, pitch: 0.89 }, holdSeconds: SHORT_SHOT_HOLD }
 /** Walking into the wall behind the hoop stops the player's feet here. */
 const AGAINST_BACK_WALL_Z = -46 + DEFAULT_TUNING.radius
 
@@ -51,7 +51,7 @@ function madeShot(shot: PlannedShot): boolean {
 function shakyShortShots(count: number): PlannedShot[] {
   const random = seededRandom(7)
   return Array.from({ length: count }, () => ({
-    stance: { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + jitter(random, 0.06), pitch: 0.88 + jitter(random, 0.06) },
+    stance: { ...SHORT_SHOT, yaw: SHORT_SHOT.yaw + jitter(random, 0.06), pitch: 0.89 + jitter(random, 0.06) },
     holdSeconds: SHORT_SHOT_HOLD,
   }))
 }
@@ -64,7 +64,7 @@ describe('every released shot is judged exactly once', () => {
   it('make, miss, make, holding again the moment the cooldown ends: the miss still in the air is judged, so the streak is 1', () => {
     const shots = [SHORT_SHOT_MAKE, SHORT_SHOT_MISS, SHORT_SHOT_MAKE]
     expect(shots.map(madeShot)).toEqual([true, false, true])
-    // The miss clanks around and would reach the floor ~2.0 s after release; the next shot leaves ~1.73 s after it.
+    // The miss clanks around and would reach the floor ~2.2 s after release; the next shot leaves ~1.9 s after it.
     const session = playSession(shots, 'eager', AT_60_FPS)
     expect(session.releases).toBe(3)
     expect(session.judgments).toEqual([true, false, true])
@@ -107,8 +107,8 @@ describe('every released shot is judged exactly once', () => {
       const jittery = playSession(shots, 'waits', () => (1 / fps) * (0.5 + random()))
       expect(jittery.judgments).toHaveLength(60)
       expect(jittery.bestStreak).toBe(longestRun(jittery.judgments))
-      // Frame timing moves a shot slightly, so the makes vary a little, not wildly.
-      expect(Math.abs(jittery.judgments.filter(Boolean).length - steady.judgments.filter(Boolean).length)).toBeLessThan(12)
+      // Frame timing moves where a hold ends, and so a shot's power, slightly: the makes vary a little, not wildly.
+      expect(Math.abs(jittery.judgments.filter(Boolean).length - steady.judgments.filter(Boolean).length)).toBeLessThan(20)
     }
   })
 
@@ -155,12 +155,14 @@ describe('a basket counts only for a real shot', () => {
     for (let index = 0; index < 300; index++) {
       const fps = FRAME_RATES[Math.floor(random() * FRAME_RATES.length)]!
       const stance: Stance = { feet: [RIM[0] - 0.3 + jitter(random, 0.05), 0, RIM[2] + jitter(random, 0.05)], yaw: -Math.PI / 2 + jitter(random, 0.05), pitch: PITCH_LIMIT }
-      const { outcome } = shootOnce(stance, random() * 0.06, () => 1 / fps)
+      // The old engine's quick tap, released at 5.5-5.9 m/s.
+      const { outcome } = shootAtSpeed(stance, 5.5 + random() * 0.39, () => 1 / fps)
       outcomes.set(String(outcome), (outcomes.get(String(outcome)) ?? 0) + 1)
     }
     // Every one of these used to count (1000 of 1000 in the probe), made at 0.88 s, before the cooldown even ended.
     expect(outcomes.get('made')).toBeUndefined()
-    expect(outcomes.get('fromBelow')).toBe(300)
+    // Nearly all go up through the ring first; a rare one clips the rim on the way up and never drops through.
+    expect(outcomes.get('fromBelow')).toBeGreaterThan(290)
   })
 
   it('back to the board against the wall, looking straight up: banked in off the wall every time, and never counted', () => {

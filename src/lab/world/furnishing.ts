@@ -180,10 +180,16 @@ function furnishHobbies(builder: WorldBuilder): void {
   builder.box([rimX - 1.8, 0.012, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [0.06, 0.01, boardZ - HOBBY_PLACES.freeThrowZ], courtLine)
   builder.box([rimX + 1.8, 0.012, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [0.06, 0.01, boardZ - HOBBY_PLACES.freeThrowZ], courtLine)
   builder.box([rimX, 0.008, (HOBBY_PLACES.freeThrowZ + boardZ) / 2], [3.5, 0.008, boardZ - HOBBY_PLACES.freeThrowZ - 0.1], { color: builder.palette.courtKey, collide: false })
-  for (let segment = 0; segment < 24; segment++) {
-    const angle = Math.PI + (segment / 23) * Math.PI
-    const threePoint = HOBBY_PLACES.hoop.threePointDistance
-    builder.box([rimX + Math.cos(angle) * threePoint, 0.012, rimZ - Math.sin(angle) * threePoint], [0.6, 0.01, 0.06], { ...courtLine, yaw: -angle + Math.PI / 2 })
+  // The 3-point line, dashed; where the court is narrower than the arc, the dashes stop at the side wall.
+  const threePoint = HOBBY_PLACES.hoop.threePointDistance
+  const courtHalfWidth = WINGS.hobbies.width / 2 - 0.4
+  for (let segment = 0; segment < 32; segment++) {
+    const angle = Math.PI + (segment / 31) * Math.PI
+    const x = rimX + Math.cos(angle) * threePoint
+    if (Math.abs(x) > courtHalfWidth) {
+      continue
+    }
+    builder.box([x, 0.012, rimZ - Math.sin(angle) * threePoint], [0.6, 0.01, 0.06], { ...courtLine, yaw: -angle + Math.PI / 2 })
   }
   crate(builder, HOBBY_PLACES.ballRack.position, HOBBY_PLACES.ballRack.size, { color: builder.palette.trim })
 

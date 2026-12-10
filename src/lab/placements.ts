@@ -73,8 +73,11 @@ export const HOBBY_PLACES = {
     rimRadius: 0.24,
     board: [8, 3.38, -45.55] as Vec3Tuple,
     boardSize: [1.8, 1.05, 0.06] as Vec3Tuple,
-    /** The dashed 3-point line's distance from the rim's center, along the floor. */
-    threePointDistance: 6,
+    /**
+     * The dashed 3-point line's distance from the rim's center, along the floor (a real court's is 7.24 m). On the side
+     * nearest the wall the line runs into the wall, as the court is narrower than a real one there.
+     */
+    threePointDistance: 7.2,
   },
   freeThrowZ: -40.5,
   ballRack: { position: [12.2, 0, -41] as Vec3Tuple, size: [0.7, 0.9, 1.4] as Vec3Tuple },

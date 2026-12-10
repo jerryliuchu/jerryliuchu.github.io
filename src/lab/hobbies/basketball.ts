@@ -10,6 +10,8 @@ export const BALL_RADIUS = 0.12
 const GRAVITY = 9.8
 const RIM_TUBE = 0.02
 const SUBSTEPS = 4
+/** How much of its speed into the backboard a ball keeps when it bounces off. */
+const BOARD_RESTITUTION = 0.55
 /** Impacts slower than this are silent: a ball resting on the rim touches it on every substep. */
 const AUDIBLE_IMPACT_SPEED = 1
 /** A contact whose normal points at least this far up holds the ball up, rather than just deflecting it. */
@@ -77,9 +79,13 @@ export function distanceFromRim(point: Vec3Tuple): number {
   return Math.hypot(point[0] - rim[0], point[2] - rim[2])
 }
 
-/** Release speeds of an uncharged and a fully charged set shot (feet on the floor), in m/s. */
-const SLOWEST_SHOT = 5
-const FASTEST_SHOT = 7.8
+/**
+ * Release speeds of an uncharged and a fully charged set shot (feet on the floor), in m/s. A free throw at an ordinary
+ * arc takes about 80-85% of the charge, so it has to be timed: a full charge goes long, and a set shot can't reach the
+ * 3-point line at all (basketball-jumpShot.test.ts checks both).
+ */
+const SLOWEST_SHOT = 3.45
+const FASTEST_SHOT = 8.45
 /**
  * A jump shot, as in real basketball: released together with the jump, the legs' push adds to the arms' and the shot
  * gets this much more power; released later in the air, the push is spent and the shot has only the arms' power, this
@@ -352,7 +358,7 @@ function collideBoard(ball: Ball, events: BallEvent[]): Vec3Tuple | null {
     return null
   }
   const normal: Vec3Tuple = [offset[0] / distance, offset[1] / distance, offset[2] / distance]
-  if (bounceOff(ball, normal, BALL_RADIUS - distance, 0.55) >= AUDIBLE_IMPACT_SPEED) {
+  if (bounceOff(ball, normal, BALL_RADIUS - distance, BOARD_RESTITUTION) >= AUDIBLE_IMPACT_SPEED) {
     events.push('board')
   }
   return normal
