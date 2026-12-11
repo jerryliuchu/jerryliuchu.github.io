@@ -5,7 +5,7 @@ import { ColliderWorld } from '../../src/lab/physics/colliders'
 import { DEFAULT_TUNING, RUNNING_SHOES_MULTIPLIER, type MoveIntent, type PlayerController } from '../../src/lab/physics/playerController'
 import { CATWALK_COURSE, HOBBY_PLACES, inWing, MAINTENANCE_COURSE } from '../../src/lab/placements'
 import { capsuleFits, describeCollider, floatingStandingSpots, hasDrawnCover, recordLab, topSamples, type RecordedLab } from './support/geometry-lab'
-import { canHop, courseHops } from './support/geometry-courses'
+import { canHop, canHopWalking, courseHops } from './support/geometry-courses'
 import { BACK, FRAME_PATTERNS, frameClock, IDLE, JUMP_REACH, onDrawnTop, playerAt, SPRINT, WALK, yawToward, type FramePattern } from './support/geometry-play'
 
 /**
@@ -156,6 +156,19 @@ describe('the catwalk railing', () => {
     }
     expect(hops.length).toBeGreaterThan(10)
     expect(blocked).toEqual([])
+  })
+
+  it('needs a sprint for every course hop: no walking jump makes one, however it is timed, at any frame rate', () => {
+    const walkable: string[] = []
+    const hops = courseHops(lab.world)
+    for (const pattern of FRAME_PATTERNS) {
+      for (const hop of hops) {
+        if (canHopWalking(lab.world, hop, pattern)) {
+          walkable.push(`${hop.course}: ${describeCollider(hop.from)} → ${describeCollider(hop.to)} at ${pattern} fps`)
+        }
+      }
+    }
+    expect(walkable).toEqual([])
   })
 })
 

@@ -34,6 +34,7 @@ export const WORK: WorkEntry[] = [
     end: '2027-08',
     location: 'Santa Clara, CA',
     type: 'Internship',
+    logo: '/content/work/amazon.png',
     upcoming: true,
   },
   {
@@ -44,6 +45,7 @@ export const WORK: WorkEntry[] = [
     end: '2027-05',
     location: 'San Mateo, CA',
     type: 'Internship',
+    logo: '/content/work/verkada.png',
     upcoming: true,
   },
   {
@@ -60,7 +62,7 @@ export const WORK: WorkEntry[] = [
     // clears them for public use.
     summary: 'A cashback rewards card launch, ad conversion tracking, and HELOC workflow fixes.',
     bullets: [
-      'Shipped the XX% Cashback Rewards Card, reaching XX+ loan applications and issuing ~$XXK in credit and ~$XXK in cashback to dozens of cardholders, by implementing original API endpoints and a rewards registry into existing credit card origination systems.',
+      'Shipped the 7% Cashback Rewards Card, reaching XX+ loan applications and issuing ~$XXK in credit and ~$XXK in cashback to dozens of cardholders, by implementing original API endpoints and a rewards registry into existing credit card origination systems.',
       'Migrated legacy Google Ads conversion tracking to Google Data Manager for a corporate account averaging ~$XXM in conversion value on ~$XXK in ad spend monthly, recovering ~XX missed conversion events worth ~$XXK each month compared to pre-migration.',
       'Fixed numerous flood-insurance and notary workflow bugs in cases such as multiple policies and co-applicant credit freezes, eliminating the risk of premature approvals and stalled closings across ~$XXM in HELOC applications.',
     ],
@@ -91,6 +93,8 @@ export const WORK: WorkEntry[] = [
     location: 'Berkeley, CA',
     type: 'Part-time',
     url: 'https://tilabberkeley.com/research/',
+    // Berkeley Engineering's mark, for an EECS lab in the College of Engineering.
+    logo: '/content/work/ti-lab.png',
     summary: 'Computational-biology research automating DNA origami design.',
     bullets: [
       'Built a Python pipeline to automate DNA scaffold strand routing, engineering 15+ novel 3D geometries at 78% thermodynamic yield.',

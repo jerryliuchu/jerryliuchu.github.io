@@ -1,4 +1,4 @@
-import { DEG, HUB, toWorld, wingFrame, type Frame, type Vec3Tuple } from '../layout'
+import { HUB, toWorld, wingFrame, type Frame, type Vec3Tuple } from '../layout'
 import { makeBoxCollider, type BoxCollider } from '../physics/colliders'
 import { CATWALK_COURSE, MAINTENANCE_COURSE, TRAINING_COURSE } from '../placements'
 import type { WorldBuilder } from './builder'
@@ -7,7 +7,7 @@ import { crate } from './kit'
 /**
  * The three optional parkour courses. Each has a start pad and a finish pad: colliders tagged
  * `pad:start:<course>` and `pad:finish:<course>`, so standing on one is reported by the player controller.
- * Heights and gaps are sized to the jump (about 1.09 m up, up to ~4.5 m across at a sprint).
+ * Heights and gaps are sized to the jump (about 1.09 m up), wider than a walking jump reaches (see placements.ts).
  */
 export const PAD_TAG = {
   start: (course: CourseId) => `pad:start:${course}`,
@@ -90,6 +90,10 @@ const PAD_EDGE = 0.1
 function pad(builder: WorldBuilder, placement: PadPlacement, tag: string, color: string): void {
   const { position, size } = placement
   const [x, y, z] = position
+  if (tag.startsWith('pad:start:') && y > 0) {
+    // A start pad raised off the floor stands on a block of its own size.
+    crate(builder, [x, 0, z], [size, y, size], { color: builder.palette.panelDark })
+  }
   builder.box([x, y + 0.015, z], [size + 0.16, 0.03, size + 0.16], { color: builder.palette.trimDark, collide: false })
   builder.box([x, y + PAD_THICKNESS / 2, z], [size, PAD_THICKNESS, size], { color: builder.palette.panelAlt, collide: false })
   // A glowing border in the course's color marks the pad; a fully glowing pad washes out the view when you stand on it.
@@ -134,12 +138,10 @@ function buildCatwalkCourse(builder: WorldBuilder): void {
   const pads = COURSE_PADS.catwalks
   pad(builder, pads.start, PAD_TAG.start('catwalks'), builder.palette.glowCyan)
   course.steps.forEach((step, index) => {
-    const angle = Math.atan2(step.at[0], -step.at[2]) / DEG
-    const yaw = -angle * DEG
     if (step.top <= 1.6) {
-      crate(builder, step.at, [step.size, step.top, step.size], { yaw, color: index % 2 === 0 ? builder.palette.panelAlt : builder.palette.panelDark })
+      crate(builder, step.at, [step.size, step.top, step.size], { yaw: step.yaw, color: index % 2 === 0 ? builder.palette.panelAlt : builder.palette.panelDark })
     } else {
-      postPlatform(builder, step.at, [step.size, step.size], step.top, yaw)
+      postPlatform(builder, step.at, [step.size, step.size], step.top, step.yaw)
     }
   })
   pad(builder, pads.finish, PAD_TAG.finish('catwalks'), builder.palette.glowGold)
@@ -160,14 +162,15 @@ function buildTrainingCourse(builder: WorldBuilder): void {
   const borderHeight = 0.6
   const centerX = (pit.minX + pit.maxX) / 2
   const centerZ = (pit.minZ + pit.maxZ) / 2
-  // A bordered foam pit: soft blue blocks inside a low frame. Landing on the foam ends a run.
+  // A bordered foam pit: soft blue blocks inside a low frame. Landing on the foam or the frame ends a run; the frame
+  // would otherwise be a ledge beside every platform to walk along and jump from.
   for (const [x, z, width, depth] of [
     [centerX, pit.maxZ, pit.maxX - pit.minX + 0.25, 0.25],
     [centerX, pit.minZ, pit.maxX - pit.minX + 0.25, 0.25],
     [pit.minX, centerZ, 0.25, pit.maxZ - pit.minZ],
     [pit.maxX, centerZ, 0.25, pit.maxZ - pit.minZ],
   ] as const) {
-    builder.box([x, borderHeight / 2, z], [width, borderHeight, depth], { color: builder.palette.trim })
+    builder.box([x, borderHeight / 2, z], [width, borderHeight, depth], { color: builder.palette.trim, tag: FOAM_TAG })
     builder.box([x, borderHeight + 0.015, z], [width, 0.03, depth], { color: builder.palette.glowCyan, kind: 'glow' })
   }
   builder.collider([centerX, 0.35 / 2, centerZ], [pit.maxX - pit.minX, 0.35, pit.maxZ - pit.minZ], { tag: FOAM_TAG })

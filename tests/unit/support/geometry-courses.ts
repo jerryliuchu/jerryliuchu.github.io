@@ -80,11 +80,29 @@ export function canHop(world: ColliderWorld, hop: CourseHop, pattern: FramePatte
   return false
 }
 
+/**
+ * Whether a visitor who only walks can make the hop: walk at `to` from a standstill or a short run-up, jumping anywhere
+ * from 1.3 m before the edge to 0.6 m past it (a late press that the coyote time still turns into a jump).
+ */
+export function canHopWalking(world: ColliderWorld, hop: CourseHop, pattern: FramePattern): boolean {
+  const { from, to } = hop
+  for (const runUp of [0, 0.3, 0.6]) {
+    for (const lateral of [0, -0.2, 0.2]) {
+      for (let lead = -0.6; lead <= 1.3001; lead += 0.05) {
+        if (tryHop(world, from, to, { intent: WALK, runUp, lateral, lead, pattern, speedMultiplier: 1 })) {
+          return true
+        }
+      }
+    }
+  }
+  return false
+}
+
 interface HopTry {
   intent: MoveIntent
   runUp: number
   lateral: number
-  /** Jump when the point this far ahead of the feet is no longer over the take-off surface. */
+  /** Jump when the point this far ahead of the feet is no longer over the take-off surface; negative is behind them. */
   lead: number
   pattern: FramePattern
   speedMultiplier: number
@@ -92,7 +110,7 @@ interface HopTry {
 
 function tryHop(world: ColliderWorld, from: BoxCollider, to: BoxCollider, attempt: HopTry): boolean {
   const player = playerAt(world, [from.cx, from.top + 0.02, from.cz], attempt.speedMultiplier)
-  const nextFrame = frameClock(attempt.pattern, Math.round(attempt.lead * 100) + 1)
+  const nextFrame = frameClock(attempt.pattern, Math.round((attempt.lead < 0 ? 2 - attempt.lead : attempt.lead) * 100) + 1)
   const length = Math.hypot(to.cx - from.cx, to.cz - from.cz)
   const [alongX, alongZ] = [(to.cx - from.cx) / length, (to.cz - from.cz) / length]
   const target: [number, number] = [to.cx - alongZ * attempt.lateral, to.cz + alongX * attempt.lateral]
@@ -105,7 +123,9 @@ function tryHop(world: ColliderWorld, from: BoxCollider, to: BoxCollider, attemp
   const yaw = yawToward(player.position.x, player.position.z, target[0], target[1])
   let jumped = false
   for (let time = 0; time < 2.5; ) {
-    if (!jumped && player.grounded && Math.abs(player.position.y - from.top) < 0.07) {
+    // A late press (negative lead) comes after the feet have left the edge, while they are still near its height.
+    const nearTakeOff = attempt.lead < 0 ? player.position.y > from.top - 0.3 : player.grounded && Math.abs(player.position.y - from.top) < 0.07
+    if (!jumped && nearTakeOff) {
       const aheadX = player.position.x - Math.sin(yaw) * attempt.lead
       const aheadZ = player.position.z - Math.cos(yaw) * attempt.lead
       if (!footprintOverlapsTop(aheadX, aheadZ, 0.001, from)) {

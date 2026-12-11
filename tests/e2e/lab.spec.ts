@@ -110,10 +110,10 @@ test('keeps the vault shut until every data core is found', async ({ page }) => 
 
 test('starts the catwalk course timer on leaving its start pad', async ({ page }) => {
   await enterLab(page)
-  // The catwalk course's start pad sits at compass 80°, 8.2 m from the center.
+  // The catwalk course's start pad sits on a low block at compass 49.4°, 10.04 m from the center.
   await page.evaluate(() => {
-    const angle = (80 * Math.PI) / 180
-    window.__lab?.teleport({ position: [Math.sin(angle) * 8.2, 0.2, -Math.cos(angle) * 8.2], yaw: -Math.PI / 2, pitch: 0 })
+    const angle = (49.4 * Math.PI) / 180
+    window.__lab?.teleport({ position: [Math.sin(angle) * 10.04, 0.6, -Math.cos(angle) * 10.04], yaw: -Math.PI / 2, pitch: 0 })
   })
   await page.waitForTimeout(500)
   await page.keyboard.down('KeyW')

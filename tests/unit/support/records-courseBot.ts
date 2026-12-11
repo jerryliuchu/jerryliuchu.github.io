@@ -4,7 +4,7 @@ import { DEFAULT_TUNING, PlayerController, RUNNING_SHOES_MULTIPLIER, type MoveIn
 import { DEG, toWorld, wingFrame } from '../../../src/lab/layout'
 import { CATWALK_COURSE, LAP_RINGS, MAINTENANCE_COURSE, TRAINING_COURSE } from '../../../src/lab/placements'
 import { buildLab } from '../../../src/lab/world/architecture'
-import { PAD_TAG, type CourseId } from '../../../src/lab/world/courses'
+import { FOAM_TAG, PAD_TAG, type CourseId } from '../../../src/lab/world/courses'
 import { PALETTES } from '../../../src/lab/world/palette'
 
 /**
@@ -102,28 +102,36 @@ export interface CoursePlan {
 }
 
 /**
- * The fastest plans the speed investigation's seeded search found on the real colliders (world x, z aims), with and
- * without the running shoes; the edge-boost plans among them are faster than any route the courses intend.
+ * The fastest plans a seeded search found on the real colliders (world x, z aims), with and without the running
+ * shoes. Every gap takes a sprinting jump, so no plan skips a platform.
  */
 export const FOUND_PLANS: Record<CourseId, { shoes: CoursePlan; noShoes: CoursePlan }> = {
   catwalks: {
-    shoes: { legs: [0, 5], aims: [[9.604, -0.354], [10.821, 6.259]], reachTimes: [0.23, 0.616] },
-    noShoes: { legs: [1, 3, 5], aims: [[10.222, 0.493], [9.511, 2.736], [10.915, 6.477]], reachTimes: [0.697, 0.63, 0.463] },
+    shoes: { legs: [0, 1, 2, 3], aims: [[4.586, -2.236], [8.026, 0.684], [6.623, 3.96], [10.482, 7.564]], reachTimes: [0.394, 0.286, 0.82, 0.102] },
+    noShoes: { legs: [0, 1, 2, 3], aims: [[5.258, -2.146], [8.373, 0.466], [6.312, 4.534], [9.787, 7.251]], reachTimes: [0.322, 0.363, 0.431, 0.358] },
   },
   maintenance: {
-    shoes: { legs: [2, 5], aims: [[-1.783, -7.312], [0.687, -5.306]], reachTimes: [0.476, 0.298] },
+    shoes: {
+      legs: [0, 1, 2, 3, 4],
+      aims: [[-6.829, -1.317], [-6.471, -5.512], [-0.276, -4.868], [6.474, -4.32], [6.301, -4.566]],
+      reachTimes: [0.418, 0.791, 0.304, 0.666, 0.146],
+    },
     noShoes: {
-      legs: [0, 1, 2, 3, 5],
-      aims: [[-7.759, -5.291], [-5.066, -6.327], [-3.145, -6.654], [-0.661, -6.364], [1.343, -5.816]],
-      reachTimes: [0.335, 0.566, 0.516, 0.746, 0.431],
+      legs: [0, 1, 2, 3, 4],
+      aims: [[-6.641, -0.887], [-6.135, -5.685], [-0.366, -4.69], [6.017, -4.247], [6.336, -4.503]],
+      reachTimes: [0.277, 0.403, 0.252, 0.209, 0.665],
     },
   },
   training: {
-    shoes: { legs: [1, 3, 4, 5], aims: [[-28.074, 17.899], [-28.637, 23.757], [-29.321, 26.883], [-28.569, 27.206]], reachTimes: [0.499, 0.74, 0.353, 0.666] },
+    shoes: {
+      legs: [0, 1, 2, 3, 4],
+      aims: [[-28.763, 19.14], [-31.898, 21.479], [-29.866, 25.746], [-25.153, 22.297], [-24.952, 22.575]],
+      reachTimes: [0.465, 0.278, 0.549, 0.388, 0.671],
+    },
     noShoes: {
-      legs: [0, 1, 3, 4, 5],
-      aims: [[-27.996, 14.97], [-28.201, 18.341], [-28.761, 23.712], [-28.512, 26.881], [-28.974, 27.195]],
-      reachTimes: [0.693, 0.66, 0.635, 0.728, 0.37],
+      legs: [0, 1, 2, 3, 4],
+      aims: [[-28.612, 19.23], [-32.072, 21.532], [-29.48, 24.915], [-25.609, 22.977], [-24.89, 22.16]],
+      reachTimes: [0.714, 0.485, 0.443, 0.644, 0.399],
     },
   },
 }
@@ -192,7 +200,7 @@ export function runCourse(world: ColliderWorld, course: LabCourse, plan: CourseP
     if (player.grounded && footprintOverlapsTop(player.position.x, player.position.z, radius * 0.6, target) && Math.abs(player.position.y - target.top) < 0.05) {
       leg += 1
     }
-    const offCourse = tag === 'foam' || (player.grounded && player.position.y < 0.05 && time - startedAt > 1.6)
+    const offCourse = tag === FOAM_TAG || (player.grounded && player.position.y < 0.05 && time - startedAt > 1.6)
     if (offCourse) {
       return result(false)
     }
@@ -212,7 +220,10 @@ function shouldJump(world: ColliderWorld, player: PlayerController, target: BoxC
   const aheadZ = player.position.z + player.velocity.z * (3 / 120)
   const nearby: BoxCollider[] = []
   world.query(aheadX - 1, aheadZ - 1, aheadX + 1, aheadZ + 1, nearby)
-  const supported = nearby.some((box) => Math.abs(box.top - player.position.y) < 0.05 && footprintOverlapsTop(aheadX, aheadZ, radius * 0.6, box))
+  // The foam pit's frame is level with the training course's start pad, but landing on it ends the run.
+  const supported = nearby.some(
+    (box) => box.tag !== FOAM_TAG && Math.abs(box.top - player.position.y) < 0.05 && footprintOverlapsTop(aheadX, aheadZ, radius * 0.6, box),
+  )
   const gap = distanceToFootprint(player.position.x, player.position.z, target)
   const inReach = gap <= Math.hypot(player.velocity.x, player.velocity.z) * reachTime && rise > DEFAULT_TUNING.stepHeight - 0.02
   return (inReach || !supported) && rise > -2

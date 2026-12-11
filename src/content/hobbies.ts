@@ -5,7 +5,7 @@ import type { Faith, Hobbies, Vault } from './schema'
 // languages: English, Chinese and Japanese (résumé), with Korean in progress (Jerry). The plaque stats are Jerry's to
 // fill in.
 export const HOBBIES: Hobbies = {
-  intro: "Outside of class, you'll find me at the gym either lifting weights, playing basketball, or bouldering.",
+  intro: "Outside of class, you'll find me at the gym either lifting weights, running, or bouldering.",
   stations: [
     {
       id: 'climbing',

@@ -12,7 +12,7 @@ export const PROFILE: Profile = {
   // Swap in a newer résumé by replacing public/resume.pdf; this path stays the same.
   resume: '/resume.pdf',
   photo: '/profile.jpg',
-  bio: "I'm a Data Science & Computer Science student at UC Berkeley who loves building at the intersection of engineering and data. From agentic AI tooling and full-stack platforms to computational-biology research, I care about shipping polished, high-impact software.",
+  bio: 'Ambitious and motivated Software Engineer at UC Berkeley with experience shipping e2e user facing products.',
   personalNote:
-    "Outside of class, you'll find me at the gym either lifting weights, playing basketball, or bouldering. If I'm not exercising, I'm probably on a walk listening to Christian worship music while scouting out cafes only to get distracted looking for good deals at a local thrift store!",
+    "Outside of class, you'll find me at the gym either lifting weights, running, or bouldering. If I'm not exercising, I'm probably scouting out cafes and checking out local thrift stores while listening to Christian worship music!",
 }

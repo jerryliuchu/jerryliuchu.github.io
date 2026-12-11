@@ -43,9 +43,9 @@ import { countMatching, mountFrameSystem, startRecordedVisit, type StoreLog } fr
 
 /**
  * Slowest legit times the tests accept as plausible floors: well below the fastest unshod bot runs found under step
- * timing (catwalks 3.04 s, maintenance 2.66 s, training 2.69 s), since a skilled visitor can beat a bot.
+ * timing (catwalks 2.24 s, maintenance 2.67 s, training 2.40 s), since a skilled visitor can beat a bot.
  */
-const COURSE_FLOORS: Record<CourseId, number> = { catwalks: 2.3, maintenance: 2.0, training: 2.0 }
+const COURSE_FLOORS: Record<CourseId, number> = { catwalks: 1.7, maintenance: 2.0, training: 1.9 }
 
 beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => {})
@@ -347,10 +347,11 @@ describe('what a course run needs', () => {
 
   it('falling into the foam pit ends a training run and puts the player back on its start pad', () => {
     const training = labCourse(world, 'training')
-    // Off the first platform and into the pit, between the posts of the others.
-    const [pitX, , pitZ] = toWorld(wingFrame('hobbies'), [-2, 0, -38])
+    // Off the first platform and into the pit, in the middle of the square the others stand round.
+    const [pitX, , pitZ] = toWorld(wingFrame('hobbies'), [-4.6, 0, -36.2])
     const first = training.boxes[0]!
-    const plan: CoursePlan = { legs: [0, 5], aims: [[first.cx, first.cz], [pitX, pitZ]], reachTimes: [0.5, 0.05] }
+    const finish = training.boxes.length - 1
+    const plan: CoursePlan = { legs: [0, finish], aims: [[first.cx, first.cz], [pitX, pitZ]], reachTimes: [0.5, 0.05] }
     const run = botRun(training, plan, () => 1 / 60)
     expect(run.recorded).toEqual([])
     expect(run.log.toasts).toContain('Training course: off the course! Back to the start pad to try again.')

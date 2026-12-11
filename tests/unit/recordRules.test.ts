@@ -98,7 +98,7 @@ describe('course floors', () => {
         }
       }
       expect(times.length).toBeGreaterThan(10)
-      // The fastest known run (edge boosts and shoes included) is about 1.2 s; the floors are a fraction of that.
+      // The fastest known run (shoes included) is about 1.8 s; the floors are a fraction of that.
       expect(Math.min(...times)).toBeGreaterThan(floor)
       expect(times.filter((seconds) => !isPossibleResult(`course:${id}`, seconds))).toEqual([])
       expect(topSpeed).toBeLessThanOrEqual(FASTEST_PLAYER_SPEED)

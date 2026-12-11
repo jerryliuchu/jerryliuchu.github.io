@@ -12,7 +12,7 @@ import { clampFrameDelta, runtime } from '../../../src/lab/runtime'
 import { doorId } from '../../../src/lab/systems/zones'
 import { buildLab } from '../../../src/lab/world/architecture'
 import { standsOn } from '../../../src/lab/systems/courseTiming'
-import { coursePadBox, PAD_TAG, type CourseId } from '../../../src/lab/world/courses'
+import { coursePadBox, FOAM_TAG, PAD_TAG, type CourseId } from '../../../src/lab/world/courses'
 import { doorColliders } from '../../../src/lab/world/Doors'
 import { PALETTES } from '../../../src/lab/world/palette'
 import { WING_IDS } from '../../../src/state/ids'
@@ -143,20 +143,21 @@ export interface CoursePlan {
  */
 export const FAST_PLANS: Record<CourseId, CoursePlan> = {
   catwalks: {
-    legs: [0, 1, 2, 3, 4, 5],
-    aims: [[9.706, 0.449], [9.549, 2.766], [7.745, 4.761], [7.171, 6.28], [5.665, 8.611], [6.094, 10.657]],
-    reachTimes: [0.615, 0.355, 0.718, 0.62, 0.73, 0.529],
+    legs: [0, 1, 2, 3],
+    aims: [[4.864, -2.14], [8.63, 0.794], [6.287, 4.505], [9.429, 7.064]],
+    reachTimes: [0.439, 0.336, 0.333, 0.524],
   },
   maintenance: {
-    legs: [0, 1, 2, 3, 4, 5],
-    aims: [[-6.336, -5.86], [-2.93, -6.872], [1.564, -6.787], [4.208, -3.715], [4.217, 0.13], [5.538, -0.358]],
-    reachTimes: [0.083, 0.488, 0.461, 0.784, 0.56, 0.189],
+    legs: [0, 1, 2, 3, 4],
+    aims: [[-7.11, -1.243], [-6.034, -6.078], [-0.495, -4.709], [6.09, -4.659], [6.355, -4.292]],
+    reachTimes: [0.338, 0.453, 0.321, 0.33, 0.706],
   },
   training: {
-    legs: [0, 1, 2, 3, 4, 5],
-    aims: [[-26.727, 15.007], [-25.117, 18.423], [-23.653, 21.852], [-26.952, 24.982], [-30.248, 26.837], [-29.899, 26.813]],
-    reachTimes: [0.617, 0.656, 0.89, 0.518, 0.518, 0.718],
+    legs: [0, 1, 2, 3, 4],
+    aims: [[-28.682, 19.084], [-31.785, 21.168], [-29.087, 25.281], [-25.648, 22.815], [-25.109, 22.695]],
+    reachTimes: [0.776, 0.44, 0.232, 0.533, 0.948],
   },
+
 }
 
 /** Every platform in order, aiming at each one's center: the route a first-time visitor takes. */
@@ -205,7 +206,10 @@ export function driveCourseBot(world: ColliderWorld, player: PlayerController, c
       const aheadZ = player.position.z + (player.velocity.z * 3) / 120
       const nearby: BoxCollider[] = []
       world.query(aheadX - 1, aheadZ - 1, aheadX + 1, aheadZ + 1, nearby)
-      const supported = nearby.some((box) => Math.abs(box.top - player.position.y) < 0.05 && footprintOverlapsTop(aheadX, aheadZ, radius * 0.6, box))
+      // The foam pit's frame is level with the training course's start pad, but landing on it ends the run.
+      const supported = nearby.some(
+        (box) => box.tag !== FOAM_TAG && Math.abs(box.top - player.position.y) < 0.05 && footprintOverlapsTop(aheadX, aheadZ, radius * 0.6, box),
+      )
       const gap = distanceToFootprint(player.position.x, player.position.z, target)
       const speed = Math.hypot(player.velocity.x, player.velocity.z)
       const inReach = gap <= speed * (plan.reachTimes[leg] ?? 0.5) && rise > DEFAULT_TUNING.stepHeight - 0.02

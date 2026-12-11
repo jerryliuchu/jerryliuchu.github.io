@@ -77,14 +77,16 @@ describe('work.ts', () => {
     expect(() => formatYearMonth('2026-13')).toThrow()
   })
 
-  it('masks Aven business figures as XX', () => {
-    // Checks that no digit is left rather than for the figures themselves, which would put them in this public repo.
+  it('masks Aven business figures as XX, keeping only the advertised cashback rate in the card name', () => {
+    // Checks that no other digit is left rather than for the figures themselves, which would put them in this public
+    // repo. The 7% is the card's public product name, not a business figure.
     const aven = WORK.find((entry) => entry.id === 'aven')
     if (aven === undefined || aven.upcoming === true) {
       throw new Error('the Aven entry is missing or marked upcoming')
     }
     const avenText = [aven.summary, ...aven.bullets].join(' ')
-    expect(avenText.match(/\d/g) ?? []).toEqual([])
+    expect(avenText.match(/\d+/g) ?? []).toEqual(['7'])
+    expect(avenText).toContain('7% Cashback Rewards Card')
     expect(avenText).toContain('XX+ loan applications')
     expect(avenText).toContain('~$XXM in conversion value')
   })

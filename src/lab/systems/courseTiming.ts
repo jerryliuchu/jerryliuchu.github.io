@@ -23,7 +23,7 @@ export type TimedPlayer = Pick<PlayerController, 'position' | 'grounded' | 'grou
 const BODY = Object.freeze({ radius: DEFAULT_TUNING.radius, height: DEFAULT_TUNING.height })
 
 /**
- * A change of footing (stepping off a start pad, back onto it, onto the foam) counts once it has lasted this many
+ * A change of footing (stepping off a start pad, back onto it) counts once it has lasted this many
  * fixed steps (0.05 s). At a pad's edge the physics can flip the player's footing between the pad and the floor on
  * every step; this keeps that from re-arming a course or starting a run over and over. A run's start is dated back to
  * its first step off the pad, so this never shortens a time.
@@ -82,7 +82,6 @@ interface Running {
   teleports: number
   seconds: number
   stepsOnStartPad: number
-  stepsOnFoam: number
 }
 
 type CourseState = { kind: 'idle' } | Armed | Running
@@ -148,7 +147,7 @@ export class CourseTimer {
     if (conditions.shoesOn) {
       return this.end({ kind: 'voided', course, reason: 'shoes' })
     }
-    this.state = { kind: 'running', course: armed.course, teleports: armed.teleports, seconds: armed.secondsOffPad, stepsOnStartPad: 0, stepsOnFoam: 0 }
+    this.state = { kind: 'running', course: armed.course, teleports: armed.teleports, seconds: armed.secondsOffPad, stepsOnStartPad: 0 }
     return { kind: 'started', course, seconds: armed.secondsOffPad }
   }
 
@@ -173,8 +172,9 @@ export class CourseTimer {
     if (standsOn(player, run.course.finishPad)) {
       return this.end({ kind: 'finished', course, seconds: run.seconds })
     }
-    run.stepsOnFoam = player.grounded && player.groundTag === FOAM_TAG ? run.stepsOnFoam + 1 : 0
-    if (run.stepsOnFoam >= SETTLE_STEPS) {
+    // One step on the foam or its frame ends the run: a wait for the footing to settle there would let a player who
+    // keeps jumping hop across the pit, each landing too short to count, and climb back on from below.
+    if (player.grounded && player.groundTag === FOAM_TAG) {
       return this.end({ kind: 'failed', course, reason: 'foam' })
     }
     if (player.grounded && player.position.y < FLOOR_TOUCH_HEIGHT && run.seconds > FLOOR_GRACE_SECONDS) {

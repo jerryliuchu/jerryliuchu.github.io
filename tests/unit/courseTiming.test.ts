@@ -121,7 +121,7 @@ describe('CourseTimer on a flickering footing', () => {
     expect(kinds).toEqual(['armed', 'started', 'armed'])
   })
 
-  it('ends a run on the foam only after the player has settled on it', () => {
+  it('ends a run on the first step on the foam, so hopping across the pit never escapes it', () => {
     const foamAt: [number, number, number] = [5, 0.35, -5]
     const player = new ScriptedPlayer()
     const timer = new CourseTimer(player, [FLAT_COURSE])
@@ -131,15 +131,9 @@ describe('CourseTimer on a flickering footing', () => {
     for (let step = 0; step < 30; step++) {
       record([5, 0.6, -5], null)
     }
-    // A foot flickering onto the foam beside the pit's border is not a fall...
-    for (let step = 0; step < 200; step++) {
-      record(step % 2 === 0 ? foamAt : [5, 0.6, -5], step % 2 === 0 ? FOAM_TAG : null)
-    }
     expect(kinds).toEqual(['armed', 'started'])
-    // ...landing in it is.
-    for (let step = 0; step < SETTLE_STEPS; step++) {
-      record(foamAt, FOAM_TAG)
-    }
+    // A single landing between jumps.
+    record(foamAt, FOAM_TAG)
     expect(kinds).toEqual(['armed', 'started', 'failed'])
   })
 

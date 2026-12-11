@@ -312,7 +312,9 @@ describe('crossing a course pad', () => {
         }
       }
     }
-    expect(crossings).toBeGreaterThanOrEqual(16)
+    // Floor level with a pad on two opposite sides: all round the catwalk run's finish, and along the catwalk across
+    // the maintenance run's start. The other start pads are raised, and the other finishes sit on platforms.
+    expect(crossings).toBeGreaterThanOrEqual(12)
   })
 })
 
