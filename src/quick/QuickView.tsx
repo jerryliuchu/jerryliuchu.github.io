@@ -189,12 +189,20 @@ export function WorkCard({ entry, index, total }: { entry: WorkEntry; index: num
       <p className="mt-3 font-mono text-xs text-lab-muted">
         {formatDateRange(entry)} · {entry.location} · {entry.type}
       </p>
-      <p className="mt-3 font-medium">{entry.summary}</p>
-      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-lab-muted">
-        {entry.bullets.map((bullet) => (
-          <li key={bullet}>{bullet}</li>
-        ))}
-      </ul>
+      {entry.upcoming === true ? (
+        <p className="mt-3">
+          <span className="lab-chip font-mono text-xs font-semibold tracking-[0.14em] uppercase">Upcoming</span>
+        </p>
+      ) : (
+        <>
+          <p className="mt-3 font-medium">{entry.summary}</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-lab-muted">
+            {entry.bullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {entry.id === PATENT.workId ? (
         <p className="mt-4 rounded-xl bg-lab-gold/15 px-3 py-2 text-sm">
           <span className="font-semibold">{PATENT.status}:</span> <em>{PATENT.title}</em> ({PATENT.filed})

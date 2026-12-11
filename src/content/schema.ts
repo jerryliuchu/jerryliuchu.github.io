@@ -27,27 +27,40 @@ export const publicPathSchema = z
 
 export const WORK_TYPES = ['Internship', 'Part-time', 'Full-time', 'Research', 'Contract', 'Volunteer'] as const
 
-export const workEntrySchema = z
-  .object({
-    id: idSchema,
-    company: textSchema,
-    role: textSchema,
-    start: yearMonthSchema,
-    /** null while the role is ongoing ("Present"). */
-    end: yearMonthSchema.nullable(),
-    location: textSchema,
-    type: z.enum(WORK_TYPES),
-    url: httpsUrlSchema.optional(),
-    /** A square-ish logo in public/content/work/. Without one, the slide shows the company's first letter. */
-    logo: publicPathSchema.optional(),
-    /** One line shown on the big screen and in the Quick view. */
-    summary: textSchema,
-    bullets: z.array(textSchema).min(1).max(5),
-  })
-  .refine((entry) => entry.end === null || entry.end >= entry.start, {
-    message: 'end must not be before start',
-    path: ['end'],
-  })
+const workEntryFields = {
+  id: idSchema,
+  company: textSchema,
+  /** The title, with the team after a dash where the résumé names one ("Software Engineering Intern – Workplace"). */
+  role: textSchema,
+  start: yearMonthSchema,
+  /** null while the role is ongoing ("Present"). */
+  end: yearMonthSchema.nullable(),
+  location: textSchema,
+  type: z.enum(WORK_TYPES),
+  url: httpsUrlSchema.optional(),
+  /** A square-ish logo in public/content/work/. Without one, the slide shows the company's first letter. */
+  logo: publicPathSchema.optional(),
+}
+
+/** A role that has happened or is under way, with what was done in it. */
+const pastOrCurrentWorkSchema = z.object({
+  ...workEntryFields,
+  upcoming: z.undefined().optional(),
+  /** One line shown on the big screen and in the Quick view. */
+  summary: textSchema,
+  bullets: z.array(textSchema).min(1).max(5),
+})
+
+/**
+ * A role that hasn't started yet: shown as "Upcoming", with the company, the role and its team, and no word about
+ * the work, which hasn't happened. Strict, so a summary or bullets can't slip in.
+ */
+const upcomingWorkSchema = z.object({ ...workEntryFields, upcoming: z.literal(true) }).strict()
+
+export const workEntrySchema = z.union([pastOrCurrentWorkSchema, upcomingWorkSchema]).refine((entry) => entry.end === null || entry.end >= entry.start, {
+  message: 'end must not be before start',
+  path: ['end'],
+})
 
 /** The 3D prop on a project's pedestal in Prototype Bay. "hologram" is a generic one that fits any project. */
 export const GADGETS = ['arcade', 'clock', 'ballMachine', 'padlock', 'miniBoard', 'diorama', 'hologram'] as const

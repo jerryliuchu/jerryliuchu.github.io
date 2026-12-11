@@ -71,6 +71,21 @@ function logoTile(
   context.textAlign = 'left'
 }
 
+/** The "Upcoming" tag a role that hasn't started yet shows in place of its summary and bullets. */
+function upcomingBadge(context: CanvasRenderingContext2D, x: number, y: number, accent: string): void {
+  const label = 'UPCOMING'
+  context.font = `700 26px ${FONT.mono}`
+  const width = context.measureText(label).width + 44
+  roundedRect(context, x, y, width, 52, 26)
+  context.strokeStyle = accent
+  context.lineWidth = 3
+  context.stroke()
+  context.fillStyle = accent
+  context.textBaseline = 'middle'
+  context.fillText(label, x + 22, y + 27)
+  context.textBaseline = 'top'
+}
+
 export function drawWorkSlide(
   context: CanvasRenderingContext2D,
   width: number,
@@ -99,16 +114,20 @@ export function drawWorkSlide(
   context.fillStyle = SCREEN_COLORS.muted
   context.fillText(`${formatDateRange(entry)}  ·  ${entry.location}  ·  ${entry.type}`, pad, 244)
 
-  context.font = `500 29px ${FONT.sans}`
-  context.fillStyle = SCREEN_COLORS.ink
-  let y = drawWrapped(context, entry.summary, pad, 292, width - pad * 2, 38, 2) + 14
-  context.font = `400 22px ${FONT.sans}`
-  context.fillStyle = SCREEN_COLORS.muted
-  for (const bullet of entry.bullets.slice(0, 2)) {
-    context.fillStyle = accent
-    context.fillRect(pad, y + 11, 8, 8)
+  if (entry.upcoming === true) {
+    upcomingBadge(context, pad, 300, accent)
+  } else {
+    context.font = `500 29px ${FONT.sans}`
+    context.fillStyle = SCREEN_COLORS.ink
+    let y = drawWrapped(context, entry.summary, pad, 292, width - pad * 2, 38, 2) + 14
+    context.font = `400 22px ${FONT.sans}`
     context.fillStyle = SCREEN_COLORS.muted
-    y = drawWrapped(context, bullet, pad + 24, y, width - pad * 2 - 24, 30, 2) + 10
+    for (const bullet of entry.bullets.slice(0, 2)) {
+      context.fillStyle = accent
+      context.fillRect(pad, y + 11, 8, 8)
+      context.fillStyle = SCREEN_COLORS.muted
+      y = drawWrapped(context, bullet, pad + 24, y, width - pad * 2 - 24, 30, 2) + 10
+    }
   }
   if (entry.id === PATENT.workId) {
     context.font = `600 19px ${FONT.mono}`

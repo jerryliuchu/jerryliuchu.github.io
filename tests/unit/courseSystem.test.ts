@@ -43,9 +43,9 @@ import { countMatching, mountFrameSystem, startRecordedVisit, type StoreLog } fr
 
 /**
  * Slowest legit times the tests accept as plausible floors: well below the fastest unshod bot runs found under step
- * timing (catwalks 1.79 s, maintenance 1.67 s, training 2.03 s), since a skilled visitor can beat a bot.
+ * timing (catwalks 3.04 s, maintenance 2.66 s, training 2.69 s), since a skilled visitor can beat a bot.
  */
-const COURSE_FLOORS: Record<CourseId, number> = { catwalks: 1.35, maintenance: 1.25, training: 1.5 }
+const COURSE_FLOORS: Record<CourseId, number> = { catwalks: 2.3, maintenance: 2.0, training: 2.0 }
 
 beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => {})

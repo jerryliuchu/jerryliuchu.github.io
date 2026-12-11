@@ -107,13 +107,13 @@ export const TRAINING_COURSE = {
   pit: { minX: -10.8, maxX: 2.2, minZ: -40.4, maxZ: -29.8, top: 0.45 },
   start: { position: [3.4, 0, -30.4] as Vec3Tuple, size: 1.6 },
   platforms: [
-    { position: [1.0, 0, -32.2], size: [1.4, 1.4], top: 0.9 },
-    { position: [-1.6, 0, -33.6], size: [1.3, 1.3], top: 1.6 },
-    { position: [-4.2, 0, -35.0], size: [1.3, 1.3], top: 2.2 },
-    { position: [-6.6, 0, -36.6], size: [2.6, 0.6], top: 2.2 },
-    { position: [-9.0, 0, -38.6], size: [1.5, 1.5], top: 2.9 },
+    { position: [0.0, 0, -30.9], size: [1.3, 1.3], top: 0.9 },
+    { position: [-3.3, 0, -31.2], size: [1.2, 1.2], top: 1.6 },
+    { position: [-6.6, 0, -31.6], size: [1.2, 1.2], top: 2.2 },
+    { position: [-8.0, 0, -35.4], size: [0.6, 2.6], top: 2.2 },
+    { position: [-8.0, 0, -39.5], size: [1.4, 1.4], top: 2.9 },
   ] as { position: Vec3Tuple; size: [number, number]; top: number }[],
-  core: [-9.0, 3.6, -38.6] as Vec3Tuple,
+  core: [-8.0, 3.6, -39.5] as Vec3Tuple,
 } as const
 
 export const ABOUT_PLACES = {
@@ -145,19 +145,19 @@ export const LOBBY_PLACES = {
   vaultPedestal: [-8.2, 0, -17.75] as Vec3Tuple,
 } as const
 
-/** The easy parkour course: crates and ledges up to the catwalk, east side of the atrium (world coordinates). */
+/** The easy parkour course: crates and ledges up to the catwalk, round the east and south-east of the atrium (world coordinates). */
 export const CATWALK_COURSE = {
   start: { position: polar(80, 8.2), size: 1.4 },
   steps: [
-    { at: polar(87, 9.35), size: 1.2, top: 0.8 },
-    { at: polar(94.5, 10.15), size: 1.1, top: 1.6 },
-    { at: polar(101.5, 9.35), size: 1.1, top: 2.4 },
-    { at: polar(108, 9.95), size: 1.1, top: 3.2 },
-    { at: polar(114.5, 10.45), size: 1.1, top: 4.0 },
+    { at: polar(94, 9.35), size: 1.2, top: 0.8 },
+    { at: polar(107, 10.15), size: 1.1, top: 1.6 },
+    { at: polar(119.5, 9.35), size: 1.1, top: 2.4 },
+    { at: polar(132, 9.95), size: 1.1, top: 3.2 },
+    { at: polar(144.5, 10.3), size: 1.1, top: 4.0 },
   ],
   /** The railing has a gap at this angle so the last step reaches the catwalk. */
-  railingGapAngle: 115,
-  finish: { position: polar(119, 12.6, 4.4), size: 1.4 },
+  railingGapAngle: 145,
+  finish: { position: polar(149, 12.6, 4.4), size: 1.4 },
 } as const
 
 /** The hard parkour course: floating maintenance platforms from the catwalk up toward the ceiling (world). */
@@ -165,13 +165,13 @@ export const MAINTENANCE_COURSE = {
   start: { position: polar(299, 12.6, 4.4), size: 1.4 },
   railingGapAngle: 305,
   platforms: [
-    { at: polar(305, 9.65), size: [1.3, 1.3], top: 5.2, yaw: -305 * DEG },
-    { at: polar(318, 8.4), size: [1.2, 1.2], top: 6.0, yaw: -318 * DEG },
-    { at: polar(337, 7.55), size: [0.55, 3.2], top: 6.0, yaw: -(337 + 90) * DEG },
-    { at: polar(356, 6.6), size: [1.15, 1.15], top: 6.8, yaw: -356 * DEG },
-    { at: polar(9, 5.5), size: [1.6, 1.6], top: 7.6, yaw: -9 * DEG },
+    { at: polar(307, 8.8), size: [1.3, 1.3], top: 5.2, yaw: -307 * DEG },
+    { at: polar(333, 7.0), size: [1.2, 1.2], top: 6.0, yaw: -333 * DEG },
+    { at: polar(9, 6.6), size: [0.55, 3.2], top: 6.0, yaw: -(9 + 90) * DEG },
+    { at: polar(46, 6.0), size: [1.15, 1.15], top: 6.8, yaw: -46 * DEG },
+    { at: polar(83, 5.2), size: [1.6, 1.6], top: 7.6, yaw: -83 * DEG },
   ],
-  core: polar(9, 5.5, 8.3),
+  core: polar(83, 5.2, 8.3),
 } as const
 
 export const ATRIUM_CORE = polar(205, 12.6, 5.25)

@@ -54,7 +54,7 @@ describe('work.ts', () => {
   })
 
   it('rejects the mistakes the template warns about', () => {
-    const valid = WORK[0]!
+    const valid = WORK.find((entry) => entry.id === 'aven')!
     expect(workEntrySchema.safeParse({ ...valid, start: '2026-9' }).success).toBe(false)
     expect(workEntrySchema.safeParse({ ...valid, start: '2026-09', end: '2026-01' }).success).toBe(false)
     expect(workEntrySchema.safeParse({ ...valid, url: 'http://insecure.example.com' }).success).toBe(false)
@@ -64,16 +64,9 @@ describe('work.ts', () => {
   })
 
   it('sorts slides newest first, ongoing roles before ended ones that started the same month', () => {
-    expect(WORK_SLIDES.map((entry) => entry.id)).toEqual([
-      'aven',
-      'slb',
-      'ti-lab',
-      'berkeleytime',
-      'sports-analytics-group',
-      'anchor-logics',
-    ])
-    const ended = { ...WORK[0]!, start: '2025-01', end: '2025-06' }
-    const ongoing = { ...WORK[0]!, start: '2025-01', end: null }
+    expect(WORK_SLIDES.map((entry) => entry.id)).toEqual(['amazon', 'verkada', 'aven', 'slb', 'ti-lab', 'berkeleytime', 'anchor-logics'])
+    const ended = { ...WORK.find((entry) => entry.id === 'aven')!, start: '2025-01', end: '2025-06' }
+    const ongoing = { ...WORK.find((entry) => entry.id === 'aven')!, start: '2025-01', end: null }
     expect([ended, ongoing].sort(compareWorkNewestFirst)[0]).toBe(ongoing)
   })
 
@@ -84,15 +77,28 @@ describe('work.ts', () => {
     expect(() => formatYearMonth('2026-13')).toThrow()
   })
 
-  it('masks Aven business figures as XX, allowing only the cleared pipeline runtime numbers', () => {
-    // Checks against an allow-list rather than for the figures themselves, which would put them in this public repo.
-    const CLEARED_AVEN_NUMBERS = ['6', '20']
-    const aven = WORK.find((entry) => entry.id === 'aven')!
+  it('masks Aven business figures as XX', () => {
+    // Checks that no digit is left rather than for the figures themselves, which would put them in this public repo.
+    const aven = WORK.find((entry) => entry.id === 'aven')
+    if (aven === undefined || aven.upcoming === true) {
+      throw new Error('the Aven entry is missing or marked upcoming')
+    }
     const avenText = [aven.summary, ...aven.bullets].join(' ')
-    const numbers = avenText.match(/\d+(?:[.,]\d+)*/g) ?? []
-    expect(numbers.filter((number) => !CLEARED_AVEN_NUMBERS.includes(number))).toEqual([])
-    expect(avenText).toContain('~XX cardholders')
-    expect(avenText).toContain('~$XM revenue')
+    expect(avenText.match(/\d/g) ?? []).toEqual([])
+    expect(avenText).toContain('XX+ loan applications')
+    expect(avenText).toContain('~$XXM in conversion value')
+  })
+
+  it('shows upcoming roles with their company, role and team only: no summary and no bullets', () => {
+    const upcoming = WORK.filter((entry) => entry.upcoming === true)
+    expect(upcoming.map((entry) => `${entry.company}: ${entry.role}`)).toEqual(['Amazon: SDE Intern L4 – AWS EBS', 'Verkada: Software Engineering Intern – Workplace'])
+    for (const entry of upcoming) {
+      expect(entry).not.toHaveProperty('summary')
+      expect(entry).not.toHaveProperty('bullets')
+    }
+    const amazon = upcoming[0]!
+    expect(workEntrySchema.safeParse({ ...amazon, bullets: ['Built things'] }).success).toBe(false)
+    expect(workEntrySchema.safeParse({ ...amazon, summary: 'Did things' }).success).toBe(false)
   })
 })
 
