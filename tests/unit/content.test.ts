@@ -64,7 +64,7 @@ describe('work.ts', () => {
   })
 
   it('sorts slides newest first, ongoing roles before ended ones that started the same month', () => {
-    expect(WORK_SLIDES.map((entry) => entry.id)).toEqual(['amazon', 'verkada', 'aven', 'slb', 'ti-lab', 'berkeleytime', 'anchor-logics'])
+    expect(WORK_SLIDES.map((entry) => entry.id)).toEqual(['amazon', 'verkada', 'aven', 'slb', 'berkeleytime', 'anchor-logics'])
     const ended = { ...WORK.find((entry) => entry.id === 'aven')!, start: '2025-01', end: '2025-06' }
     const ongoing = { ...WORK.find((entry) => entry.id === 'aven')!, start: '2025-01', end: null }
     expect([ended, ongoing].sort(compareWorkNewestFirst)[0]).toBe(ongoing)

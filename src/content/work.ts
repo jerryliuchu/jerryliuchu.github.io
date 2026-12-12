@@ -85,24 +85,6 @@ export const WORK: WorkEntry[] = [
     ],
   },
   {
-    id: 'ti-lab',
-    company: 'Ti Lab at Berkeley',
-    role: 'EECS Undergraduate Researcher',
-    start: '2026-01',
-    end: '2026-06',
-    location: 'Berkeley, CA',
-    type: 'Part-time',
-    url: 'https://tilabberkeley.com/research/',
-    // Berkeley Engineering's mark, for an EECS lab in the College of Engineering.
-    logo: '/content/work/ti-lab.png',
-    summary: 'Computational-biology research automating DNA origami design.',
-    bullets: [
-      'Built a Python pipeline to automate DNA scaffold strand routing, engineering 15+ novel 3D geometries at 78% thermodynamic yield.',
-      'Applied PyTorch/TensorFlow models to optimize one-pot reaction conditions, predicting non-interacting DNA bond sets to prevent misfolding in 10,000+ nucleotide structures at 94% accuracy.',
-      'Built a React/Node.js full-stack dashboard visualizing 3D nanostructure simulations for a team of 10+ researchers.',
-    ],
-  },
-  {
     id: 'berkeleytime',
     company: 'BerkeleyTime',
     role: 'Full Stack Engineer',
