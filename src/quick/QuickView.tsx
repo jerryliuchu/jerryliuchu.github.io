@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   EDUCATION,
   FAITH,
+  FAITH_IS_COMING_SOON,
   formatDateRange,
   HOBBIES,
   PATENT,
@@ -126,16 +127,23 @@ function AboutSection() {
           <p className="leading-relaxed text-lab-muted">{PROFILE.personalNote}</p>
           <div className="lab-card p-5">
             <p className="lab-kicker text-lab-gold-deep">Faith & what drives me</p>
-            <blockquote className="mt-3 text-lg">
-              <Text value={FAITH.verse} />
-              <footer className="mt-1 font-mono text-sm text-lab-muted">
-                <Text value={FAITH.verseReference} />
-              </footer>
-            </blockquote>
-            <p className="mt-3 leading-relaxed">
-              <Text value={FAITH.note} />
-            </p>
-            <p className="mt-3 text-sm text-lab-muted">{FAITH.musicLine}</p>
+            {FAITH_IS_COMING_SOON ? (
+              <p className="mt-3 leading-relaxed">
+                <Text value={FAITH.note} />
+              </p>
+            ) : (
+              <>
+                <blockquote className="mt-3 text-lg">
+                  <Text value={FAITH.verse} />
+                  <footer className="mt-1 font-mono text-sm text-lab-muted">
+                    <Text value={FAITH.verseReference} />
+                  </footer>
+                </blockquote>
+                <p className="mt-3 leading-relaxed">
+                  <Text value={FAITH.note} />
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>

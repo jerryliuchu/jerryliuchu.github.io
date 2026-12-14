@@ -1,4 +1,4 @@
-import { placeholder } from './placeholder'
+import { isPlaceholder, placeholder } from './placeholder'
 import type { Faith, Hobbies, Vault } from './schema'
 
 // Hobbies come from Jerry's previous site and answers: lifting, basketball and bouldering (site), running (Jerry), and
@@ -55,8 +55,10 @@ export const FAITH: Faith = {
   verse: placeholder('your favorite verse (its text)'),
   verseReference: placeholder('the verse reference, like "John 3:16"'),
   note: placeholder('a short note on your faith and what drives you'),
-  musicLine: "If I'm not exercising, I'm probably on a walk listening to Christian worship music.",
 }
+
+/** Nothing in the faith section is written yet, so it shows a single "Coming soon" instead of one per part. */
+export const FAITH_IS_COMING_SOON = isPlaceholder(FAITH.verse) && isPlaceholder(FAITH.verseReference) && isPlaceholder(FAITH.note)
 
 // The vault's message is an Easter egg for visitors who find all 8 data cores, not a secret: it ships in the lab's
 // JavaScript like the rest of the content, so anyone can read it there. Never put anything private in it.

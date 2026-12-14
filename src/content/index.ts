@@ -1,11 +1,11 @@
 import { EDUCATION, SKILLS } from './education'
-import { FAITH, HOBBIES, VAULT } from './hobbies'
+import { FAITH, FAITH_IS_COMING_SOON, HOBBIES, VAULT } from './hobbies'
 import { PROFILE } from './profile'
 import { PROJECTS } from './projects'
 import type { HobbyStation, HobbyStationId, ProjectEntry, WorkEntry } from './schema'
 import { PATENT, WORK } from './work'
 
-export { EDUCATION, FAITH, HOBBIES, PATENT, PROFILE, SKILLS, VAULT }
+export { EDUCATION, FAITH, FAITH_IS_COMING_SOON, HOBBIES, PATENT, PROFILE, SKILLS, VAULT }
 export type { WorkEntry, ProjectEntry }
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const

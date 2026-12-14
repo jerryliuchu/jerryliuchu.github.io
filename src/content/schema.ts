@@ -135,8 +135,6 @@ export const faithSchema = z.object({
   verseReference: textOrPlaceholderSchema,
   /** A short note on what drives Jerry. */
   note: textOrPlaceholderSchema,
-  /** A real line from Jerry's current site, shown as a caption. */
-  musicLine: textSchema,
 })
 
 export const vaultSchema = z.object({ message: textOrPlaceholderSchema })

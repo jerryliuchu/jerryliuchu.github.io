@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { EDUCATION, FAITH, HOBBIES, hobbyStation, PATENT, PROFILE, SKILLS, VAULT, WORK_SLIDES } from '../../content'
+import { EDUCATION, FAITH, FAITH_IS_COMING_SOON, HOBBIES, hobbyStation, PATENT, PROFILE, SKILLS, VAULT, WORK_SLIDES } from '../../content'
 import type { HobbyStationId } from '../../content/schema'
 import { Text } from '../../quick/QuickView'
 import { useGameStore, type InfoTopic } from '../../state/gameStore'
@@ -245,16 +245,23 @@ export function AboutPanel() {
 function FaithPanel() {
   return (
     <Panel kicker="Jerry's Office · Faith corner" title="Faith & what drives me" testId="faith-panel">
-      <blockquote className="text-xl leading-relaxed">
-        <Text value={FAITH.verse} />
-        <footer className="mt-2 font-mono text-sm text-lab-muted">
-          <Text value={FAITH.verseReference} />
-        </footer>
-      </blockquote>
-      <p className="mt-4 leading-relaxed">
-        <Text value={FAITH.note} />
-      </p>
-      <p className="mt-4 text-sm text-lab-muted">{FAITH.musicLine}</p>
+      {FAITH_IS_COMING_SOON ? (
+        <p className="leading-relaxed">
+          <Text value={FAITH.note} />
+        </p>
+      ) : (
+        <>
+          <blockquote className="text-xl leading-relaxed">
+            <Text value={FAITH.verse} />
+            <footer className="mt-2 font-mono text-sm text-lab-muted">
+              <Text value={FAITH.verseReference} />
+            </footer>
+          </blockquote>
+          <p className="mt-4 leading-relaxed">
+            <Text value={FAITH.note} />
+          </p>
+        </>
+      )}
     </Panel>
   )
 }

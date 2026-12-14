@@ -20,6 +20,13 @@ test.describe('the quick view', () => {
     expect(resume.headers()['content-type']).toContain('pdf')
   })
 
+  test('shows the faith section as a single "Coming soon" until it is written', async ({ page }) => {
+    await page.goto('./quick/')
+    const faith = page.locator('.lab-card').filter({ hasText: 'Faith & what drives me' })
+    await expect(faith.getByText('Coming soon', { exact: true })).toHaveCount(1)
+    await expect(faith).not.toContainText('worship')
+  })
+
   test('pages through the work carousel with its buttons', async ({ page }) => {
     await page.goto('./quick/')
     const carousel = page.getByRole('region', { name: 'work' })
